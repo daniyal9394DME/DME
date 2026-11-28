@@ -2756,7 +2756,7 @@ function vReg(){const w=DB.workshops.find(x=>x.id===route.id);if(!w)return`<div 
  if(UI.rgDone&&UI.rgDone.w===w.id){const r=regsOf(w).find(x=>x.id===UI.rgDone.r);return back+`<div class="panel fbform"><h2>${r.status==="Waiting list"?"You are on the waiting list":r.status==="Confirmed"?"Registration confirmed":"Registration received"}</h2>
   <p>${r.status==="Waiting list"?`All seats for <b>${esc(w.title)}</b> are taken. You are number ${regsOf(w).filter(x=>x.status==="Waiting list"&&x.at<=r.at).length} on the waiting list; we will contact you if a seat opens.`:r.status==="Confirmed"?`Your seat for <b>${esc(w.title)}</b> on ${fd(w.date)} is confirmed.`:r.status==="Payment to verify"?`Your seat is held while the DME&T office verifies your payment (transaction ${esc(r.txn)}). You will receive a confirmation.`:`Your seat is held until ${fdt(r.holdUntil)}. Please pay ${money(w.fee)} before then or the seat will go to the next person.`}</p>
   <div class="actions"><button class="btn" data-act="rg-again">Register another person (testing)</button><a class="btn" href="#ws-${w.id}">Back to the workshop</a></div></div>`}
- {const st=wsRegState(w);if(!st.open)return back+`<div class="panel fbform"><h2>${esc(w.title)}</h2><p>${esc(wsClosedMsg(w,st))}</p>${st.why==="full"?wsSeatBox(w):""}</div>`}
+ {const st=wsFormState(w);if(!st.open)return back+`<div class="panel fbform"><h2>${esc(w.title)}</h2><p>${esc(wsClosedMsg(w,st))}</p>${st.why==="full"?wsSeatBox(w):""}</div>`}
  const full=seatsLeft(w)<=0;
  return back+`<form class="panel fbform" id="rgform" novalidate>${formHead(w,"Registration: "+w.title,`${fd(w.date)} · ${esc(w.venue||"RIC")}${w.fee?` · Fee ${money(w.fee)}`:" · Free"}`)}
  ${w.regDesc?`<p style="margin:0;white-space:pre-line">${esc(w.regDesc)}</p>`:""}
@@ -3340,7 +3340,7 @@ function pubShell(inner){document.body.classList.add("solo");document.getElement
 function pubRender(done){const w=PUB.w,k=PUB.kind;const head=(t,s)=>formHead(w,t,s);
  if(k==="reg"){const pay=w.fee&&w.payMode!=="free",left=(w.seats||0)-(w.held||0),full=left<=0;
   if(done)return pubShell(`<div class="panel fbform"><h2>${done.status==="Waiting list"?"You are on the waiting list":done.status==="Confirmed"?"Registration confirmed":"Registration received"}</h2><p>${done.status==="Waiting list"?`All seats for <b>${esc(w.title)}</b> are taken. You are number ${done.position} on the waiting list; the DME&T office will contact you if a seat opens.`:done.status==="Confirmed"?`Your seat for <b>${esc(w.title)}</b>${w.date?" on "+fd(w.date):""} is confirmed.`:done.status==="Payment to verify"?`Your seat is held while the DME&T office verifies your payment. You will receive a confirmation.`:`Your seat is held until ${fdt(done.holdUntil)}. Pay ${money(w.fee)}${w.payInfo?` to ${esc(w.payInfo)}`:""} and send the receipt to the DME&T office before then.`}</p><p class="subt">You can close this page.</p></div>`);
-  {const st=wsRegState(w);if(!st.open)return pubShell(`<div class="panel fbform">${head(w.title,"Registration")}<p>${esc(wsClosedMsg(w,st))}</p>${st.why==="full"?wsSeatBox(w):""}</div>`)}
+  {const st=wsFormState(w);if(!st.open)return pubShell(`<div class="panel fbform">${head(w.title,"Registration")}<p>${esc(wsClosedMsg(w,st))}</p>${st.why==="full"?wsSeatBox(w):""}</div>`)}
   return pubShell(`<form class="panel fbform" id="rgform" novalidate>${head("Registration: "+w.title,`${w.date?fd(w.date):"Date to be announced"} · ${esc(w.venue||"RIC")}${w.fee?` · Fee ${money(w.fee)}`:" · Free"}`)}
    ${w.regDesc?`<p style="margin:0;white-space:pre-line">${esc(w.regDesc)}</p>`:""}
    ${wsSeatBox(w)}
@@ -4276,7 +4276,7 @@ function vRot(){const v=visList().find(x=>x.id===route.id);if(!v)return`<div cla
    ${rotDocsHtml(v)}${v.cert?`<div class="panel"><h3>Certificate</h3><p style="margin:0">${esc(v.cert.no)} · issued ${fd(v.cert.at)}</p><p class="subt" style="margin:4px 0 0">Attendance on the certificate: ${v.cert.P} of ${v.cert.work} days (${v.cert.pct}%)</p></div>`:""}</div></div>`}
 
 /* ---------- add / edit ---------- */
-function sheetRot(v){const n=!v;v=v||{name:"",inst:"",program:"FCPS",spec:"",year:"",unit:"Cardiac Surgery",sup:"",start:iso(TODAY),end:"",cnic:"",pmdc:"",mobile:"",email:"",letter:"",notes:""};
+function sheetVisRot(v){const n=!v;v=v||{name:"",inst:"",program:"FCPS",spec:"",year:"",unit:"Cardiac Surgery",sup:"",start:iso(TODAY),end:"",cnic:"",pmdc:"",mobile:"",email:"",letter:"",notes:""};
  openSheet(n?"Add rotating trainee":"Edit · Dr. "+v.name,`<label class="f">Full name <span class="h">without "Dr."</span><input name="name" value="${esc(v.name)}"></label>
  <label class="f">Parent institute<input name="inst" value="${esc(v.inst||"")}" list="rot-inst" placeholder="e.g. Holy Family Hospital, Rawalpindi"></label><datalist id="rot-inst">${[...new Set(visList().map(x=>x.inst).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
  <div class="grid2"><label class="f">Programme<select name="program">${opt(ROT_PROGS,v.program||"FCPS")}</select></label><label class="f">Their specialty<input name="spec" value="${esc(v.spec||"")}" placeholder="e.g. General Surgery"></label></div>
@@ -4366,9 +4366,9 @@ document.addEventListener("click",e=>{const r=e.target.closest("[data-rottab],[d
  if(r.dataset.rotlen){const s=document.querySelector('#sheetform [name="start"]'),en=document.querySelector('#sheetform [name="end"]');if(s&&s.value){const d=P(s.value);d.setMonth(d.getMonth()+ +r.dataset.rotlen);d.setDate(d.getDate()-1);en.value=iso(d)}return}
  if(r.dataset.att){if(isViewer())return;const[id,ds,s]=r.dataset.att.split("|"),v=visList().find(x=>x.id===id);if(!v)return;const cur=v.att?.[ds]?.s;markAtt(v,ds,cur===s?null:s);persist();const y=window.scrollY;render();window.scrollTo(0,y);return}
  if(r.dataset.attcyc){if(isViewer())return;const[id,ds]=r.dataset.attcyc.split("|"),v=visList().find(x=>x.id===id);if(!v)return;const order=[undefined,"P","A","L","H"],cur=v.att?.[ds]?.s,nx=order[(order.indexOf(cur)+1)%order.length];markAtt(v,ds,nx||null);persist();const y=window.scrollY;render();window.scrollTo(0,y);return}
- const act=r.dataset.act;if(act==="rot-add")return sheetRot();if(act==="rot-off")return sheetRotOff();
+ const act=r.dataset.act;if(act==="rot-add")return sheetVisRot();if(act==="rot-off")return sheetRotOff();
  const v=visList().find(x=>x.id===r.dataset.id);if(!v)return;
- if(act==="rot-edit")return sheetRot(v);if(act==="rot-cert")return sheetRotCert(v);
+ if(act==="rot-edit")return sheetVisRot(v);if(act==="rot-cert")return sheetRotCert(v);
  if(act==="rot-pin"){v.pin=rotPin();log(`New attendance PIN for ${visName(v)}`,(v.kind==="obs"?"obs-":"rot-")+v.id);render();return}
  if(act==="rot-del"){if(r.dataset.armed!=="1"){r.dataset.armed="1";r.textContent="Tap again to remove";return}DB.visitors=visList().filter(x=>x!==v);log(`Rotating trainee removed: Dr. ${v.name} (${v.inst})`);toast("Removed");go("rotating")}});
 document.addEventListener("input",e=>{if(e.target.id==="rotq"){UI.rotQ=e.target.value;const p=e.target.selectionStart;render();const n=document.getElementById("rotq");n.focus();n.setSelectionRange(p,p)}});
@@ -7547,7 +7547,7 @@ setInterval(dayCheck,60000);document.addEventListener("visibilitychange",()=>{if
 {const _c=closeSheet;closeSheet=function(){_c();if(UI.dayStale){UI.dayStale=0;setTimeout(render,0)}}}
 
 /* 3 · new version available */
-const APP_BUILD="0be72dcdb6bc";
+const APP_BUILD="c4ba9dc765a7";
 let VER={seen:0,shown:0};
 function verCheck(force){if(typeof LIVE==="undefined"||!LIVE||APP_BUILD.indexOf("_")===0||VER.shown)return;const t=Date.now();if(!force&&t-VER.seen<10*60000)return;VER.seen=t;
  fetch("index.html?vc="+t,{cache:"no-store"}).then(r=>r.ok?r.text():"").then(h=>{const m=h.match(/const APP_BUILD="([0-9a-f]{8,})"/);if(m&&m[1]!==APP_BUILD)verNew()}).catch(()=>{})}
@@ -7957,7 +7957,7 @@ const wsHeld=w=>Array.isArray(w.regs)?regsOf(w).filter(holdsSeat).length:(+w.hel
 function wsCloseAt(w){const c=String(w.regClose||"");if(!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(c))return null;return new Date(c.length===10?c+"T23:59":c)}
 function wsCloseTxt(w){const d=wsCloseAt(w);if(!d)return"";const h=d.getHours(),m=String(d.getMinutes()).padStart(2,"0");return`${fd(iso(d))}, ${(h%12)||12}:${m} ${h<12?"am":"pm"}`}
 /* is the form taking registrations now, and if not, why */
-function wsRegState(w){if(!w.regOpen)return{open:false,why:"off"};if(w.date&&w.date<iso(TODAY))return{open:false,why:"past"};
+function wsFormState(w){if(!w.regOpen)return{open:false,why:"off"};if(w.date&&w.date<iso(TODAY))return{open:false,why:"past"};
  const c=wsCloseAt(w);if(c&&c<=new Date())return{open:false,why:"date"};
  const seats=+w.seats||0,held=wsHeld(w);if(seats&&held>=seats&&wsWhenFull(w)==="close")return{open:false,why:"full"};return{open:true,why:""}}
 function wsClosedMsg(w,st){return st.why==="full"?`All ${w.seats} seats are filled. Registration is closed.`:st.why==="date"?`Registration closed on ${wsCloseTxt(w)}.`:st.why==="past"?"Registration is closed.":"Registration is not open."}
@@ -7979,13 +7979,13 @@ function wsSeatBox(w){const seats=+w.seats||0,held=Math.min(wsHeld(w),seats||wsH
   const ch=[];if(nc!==oc)ch.push(nc?`registration closes ${wsCloseTxt(w)}`:"no closing date");if(nw!==ow)ch.push(nw==="wait"?"waiting list when full":"form closes when full");if(ch.length)wlog(w,"Registration: "+ch.join("; "));return r}}}
 
 /* workshop page: the real state of the form, the closing time, and the right wording for "when full" */
-{const _p=regPanel;regPanel=function(w){let h=_p(w);if(!h)return h;const st=wsRegState(w),c=wsCloseTxt(w);
+{const _p=regPanel;regPanel=function(w){let h=_p(w);if(!h)return h;const st=wsFormState(w),c=wsCloseTxt(w);
  if(wsWhenFull(w)==="close")h=h.replace("the rest go to the waiting list.","then the form closes.");
  const pill=st.open?'<span class="pill p-ric">Form open</span>':w.regOpen?`<span class="pill p-pause">Closed: ${st.why==="full"?"all seats filled":st.why==="date"?"closing date passed":"workshop date passed"}</span>`:'<span class="pill p-done">Form closed</span>';
  h=h.replace(w.regOpen?'<span class="pill p-ric">Form open</span>':'<span class="pill p-done">Form closed</span>',pill+(c?` · closes ${esc(c)}`:" · no closing date")+` · when full: ${wsWhenFull(w)==="wait"?"waiting list":"closes"}`);return h}}
 
 /* the participant view inside the app (prototype and "Fill as participant") follows the same rules */
-{const _s=submitReg;submitReg=function(){const w=DB.workshops.find(x=>x.id===route.id),st=w&&wsRegState(w);if(st&&!st.open){const er=document.getElementById("rgerr");if(er)er.textContent=wsClosedMsg(w,st);return}return _s.apply(this,arguments)}}
+{const _s=submitReg;submitReg=function(){const w=DB.workshops.find(x=>x.id===route.id),st=w&&wsFormState(w);if(st&&!st.open){const er=document.getElementById("rgerr");if(er)er.textContent=wsClosedMsg(w,st);return}return _s.apply(this,arguments)}}
 
 if(!document.getElementById("seat-css"))document.head.insertAdjacentHTML("beforeend",`<style id="seat-css">.seatbox{display:grid;gap:6px}.seatline{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .seatbar{height:10px;border-radius:999px;background:rgba(0,0,0,.08);overflow:hidden}.seatbar span{display:block;height:100%;background:var(--brand,#6D1F2B);border-radius:999px}</style>`);
@@ -8169,6 +8169,29 @@ function pageSafe(err){const v=route.v,id=route.id,why=(err&&err.message)||Strin
 {const _r=render;render=function(){try{return _r.apply(this,arguments)}catch(e){pageSafe(e)}}}
 document.addEventListener("click",e=>{const b=e.target.closest('[data-act="safe-edit-pgt"]');if(!b)return;const p=DB.pgts.find(x=>x.id===b.dataset.id);if(!p)return;
  try{if(typeof sheetPgt==="function")return sheetPgt(p);if(typeof sheetEditPgt==="function")return sheetEditPgt(p)}catch(x){toast("The edit form could not open for this record")}});
+
+/* =====================================================================
+   P66 · PGTs CHANGED BY THE WRONG ROTATION FORM
+   Until this fix, "Add rotation" / editing a rotation on a PGT's profile
+   opened the rotating-trainee form (two functions shared the name
+   sheetRot). Saving it wrote that form's fields (training start and end,
+   specialty, supervisor, contact details) onto the PGT. Each such save
+   was logged as "Rotating trainee edited" with the PGT's id. Data checks
+   lists those PGTs so their details can be checked and corrected.
+   ===================================================================== */
+function rotFixList(){if(!DB||!Array.isArray(DB.audit))return[];const done=(DB.settings&&DB.settings.rotFixChecked)||{},by={};
+ DB.audit.forEach(a=>{const m=/^rot-(\w+)$/.exec(a.ref||"");if(!m||!/^Rotating trainee edited/.test(a.what||""))return;const p=DB.pgts.find(x=>x.id===m[1]);if(!p||done[p.id])return;(by[p.id]=by[p.id]||{p,at:[]}).at.push(a)});
+ return Object.values(by)}
+function rotFixPanel(){const L=rotFixList();if(!L.length)return"";const can=!isViewer();
+ return`<div class="panel" style="display:grid;gap:10px;border-color:var(--bad)"><h3 style="margin:0">Check these trainees' details · ${L.length}</h3>
+ <p style="margin:0">A fault in an earlier version opened the wrong form from "Add rotation" on these profiles, and saving it may have changed their <b>training start and end, specialty, programme, supervisor and contact details</b>. Please compare each with the trainee's file and correct it with Edit details. The fault is fixed.</p>
+ <div class="tblwrap"><table><thead><tr><th>Trainee</th><th>Changed on</th><th></th></tr></thead><tbody>${L.map(({p,at})=>`<tr><td>${pgtName(p)}<div class="subt">${esc(p.code||"no ID")} · ${esc(p.spec||"")} · start ${p.start?fd(p.start):"—"}</div></td><td>${at.map(a=>`${fdt(a.at)}${a.by?` <span class="subt">by ${esc(a.by)}</span>`:""}`).join("<br>")}</td>
+  <td style="white-space:nowrap"><a class="btn small" href="#pgt-${p.id}">Open</a>${can?` <button class="btn small" data-act="rotfix-ok" data-id="${p.id}">Checked</button>`:""}</td></tr>`).join("")}</tbody></table></div></div>`}
+{const _v=vDataCheck;vDataCheck=function(){const h=_v(),pn=rotFixPanel();if(!pn)return h;const i=h.indexOf('<div class="panel"');return i<0?pn+h:h.slice(0,i)+pn+h.slice(i)}}
+document.addEventListener("click",e=>{const b=e.target.closest('[data-act="rotfix-ok"]');if(!b||!DB||isViewer())return;const p=DB.pgts.find(x=>x.id===b.dataset.id);if(!p)return;
+ DB.settings.rotFixChecked=DB.settings.rotFixChecked||{};DB.settings.rotFixChecked[p.id]={at:new Date().toISOString(),by:ME};log(`Details checked after the rotation-form fault: Dr. ${p.name}`,"pgt-"+p.id);persist();toast("Marked as checked");render()});
+/* the dashboard asks for it too */
+{const _e=extraAttn;extraAttn=function(){const o=_e();const L=rotFixList();if(L.length)o.unshift([L.length,"bad",`trainee record${L.length>1?"s":""} to check (rotation form fault)`,L.slice(0,3).map(x=>"Dr. "+x.p.name).join(", "),"datacheck"]);return o}}
 
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{
