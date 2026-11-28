@@ -36,6 +36,12 @@
 - Dates: `TODAY` is local midnight and is moved forward when the day changes. Use `iso(d)` for local dates and `dDay(timestamp)` to turn a saved ISO timestamp into a local date. Never use `timestamp.slice(0,10)` (that is UTC and is a day early between midnight and 5 a.m.).
 - Wording in the app: plain English, short sentences, sentence case. Say "PGTs" or "trainees", "the DME&T office", "the MS". The department is the "Department of Medical Education and Training" (DME&T). Saved values such as "Exempted by DME" and reference numbers RIC/DME/... stay as they are (`p62.js`).
 
+## DME&T logo (approved by the Director; use it for anything from the department)
+- Masters in `source/brand/` (transparent PNGs, 4x): `DMET-circular-seal-transparent.png` (seal with the name around it), `DMET-stacked-logo-transparent.png` (emblem with the name below), `DMET-emblem-transparent.png` (emblem only, cut from the stacked logo). Use either full logo, whichever suits the medium; use the emblem where space is small.
+- In the app: `source/img/dmet-emblem.png` (top bar, form headers, PDFs, posters; build placeholder `__DMET__`) and `source/img/dmet-seal.png` (sign-in screen; `__DMETSEAL__`). App icons in `source/hosting/` are the emblem on white.
+- Keep the RIC logo too: RIC on the left, DME&T on the right of printed headers (`dmetPdfLogo` in `p63.js`).
+- The logo artwork says "Department of Medical Education" (without "and Training"); replace the files if the Director sends an updated version.
+
 ## Tests
 After `python3 source/build.py`:
 ```
@@ -71,6 +77,7 @@ Answer-sheet (OMR) reading in `source/omr/omrread.js` was tuned on real scans th
 - Settings page layout (groups, side menu, "Find a setting") and adjustable reminder days: `p59.js`. Read numbers with `stN(key)` (defaults in `ST_DEF`). A new Settings section needs an `id` and an entry in `ST_GROUPS`; otherwise it appears under "Other".
 - QR codes: `qrSvg` (`ws2.js`) draws them; `p60.js` tags each with its link (`data-qr`) and adds Copy QR picture / Download QR / Download poster / Share to every full-screen QR, and a "QR picture" button to small ones on a page.
 - Workshop registration closing date (`w.regClose`, Pakistan time) and "when full" (`w.whenFull`: `close` default, or `wait` for a waiting list); seats filled shown on the form: `p61.js`, enforced in the database by `08_ws_reg_close.sql`. `wsRegState(w)` says whether the form is open and why not.
+- Dashboard: "At RIC now and waiting" block, logo/title opens the dashboard, and "Arrange dashboard" (block and card order and visibility) saved per signed-in person in the `uprefs` collection (viewers: on the device): `p63.js`.
 - Search, day change, update notice, dashboard attention items: `p56.js`. Recently opened: `p38.js`.
 
 ## Before you change anything the first time

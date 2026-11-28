@@ -18,12 +18,16 @@ function qrCanvas(url,size){if(typeof qrcode!=="function")throw new Error("QR co
 /* a printable poster: RIC heading, title, what to do, the QR, the link */
 function qrPoster(url,title,caption){const W=1240,H=1754,c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");
  g.fillStyle="#fff";g.fillRect(0,0,W,H);g.fillStyle="#6D1F2B";g.fillRect(0,0,W,24);g.fillRect(0,H-24,W,24);g.textAlign="center";
- const lg=document.querySelector('img[alt="RIC logo"]');if(lg&&lg.complete&&lg.naturalWidth){try{g.drawImage(lg,W/2-80,60,160,160)}catch(e){}}
+ qrLogos(g,W,60,160);
  g.fillStyle="#231A17";g.font="600 46px Georgia,serif";g.fillText("RAWALPINDI INSTITUTE OF CARDIOLOGY",W/2,280);g.fillStyle="#6E625A";g.font="32px Arial,sans-serif";g.fillText("Department of Medical Education and Training",W/2,330);
  const wrap=(t,font,max,y,lh,col)=>{g.font=font;g.fillStyle=col;const words=String(t||"").split(/\s+/);let line="",lines=[];words.forEach(w=>{const tt=line?line+" "+w:w;if(g.measureText(tt).width>max&&line){lines.push(line);line=w}else line=tt});if(line)lines.push(line);lines=lines.slice(0,3);lines.forEach((l,i)=>g.fillText(l,W/2,y+i*lh));return y+lines.length*lh};
  let y=wrap(title,"bold 62px Arial,sans-serif",W-160,440,74,"#6D1F2B");if(caption)y=wrap(caption,"36px Arial,sans-serif",W-200,y+14,46,"#231A17");
  const q=qrCanvas(url,900),qs=Math.min(900,H-y-330);g.drawImage(q,(W-qs)/2,y+30,qs,qs);
  g.fillStyle="#6D1F2B";g.font="bold 48px Arial,sans-serif";g.fillText("Scan with your phone camera",W/2,y+30+qs+80);g.fillStyle="#6E625A";g.font="26px monospace";g.fillText(url.length>80?url.slice(0,80)+"…":url,W/2,y+30+qs+135);return c}
+/* RIC logo and the DME&T emblem side by side, centred */
+function qrLogos(g,W,y,h){const ric=document.querySelector('img[alt="RIC logo"]'),dm=document.querySelector('img.dmet-logo');const ok=i=>i&&i.complete&&i.naturalWidth;
+ const wd=ok(dm)?h*dm.naturalWidth/dm.naturalHeight:0,gap=ok(ric)&&ok(dm)?40:0,tot=(ok(ric)?h:0)+gap+wd;let x=(W-tot)/2;
+ try{if(ok(ric)){g.drawImage(ric,x,y,h,h);x+=h+gap}if(ok(dm))g.drawImage(dm,x,y,wd,h)}catch(e){}}
 const qrBlob=c=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("Could not make the picture")),"image/png"));
 const qrFileName=(t,k)=>`${k} ${String(t||"QR code").replace(/[\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim().slice(0,60)} - RIC.png`;
 function qrSave(c,name){const a=document.createElement("a");a.href=c.toDataURL("image/png");a.download=name;document.body.append(a);a.click();a.remove()}
