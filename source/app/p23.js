@@ -66,7 +66,7 @@ function vRot(){const v=visList().find(x=>x.id===route.id);if(!v)return`<div cla
    ${rotDocsHtml(v)}${v.cert?`<div class="panel"><h3>Certificate</h3><p style="margin:0">${esc(v.cert.no)} · issued ${fd(v.cert.at)}</p><p class="subt" style="margin:4px 0 0">Attendance on the certificate: ${v.cert.P} of ${v.cert.work} days (${v.cert.pct}%)</p></div>`:""}</div></div>`}
 
 /* ---------- add / edit ---------- */
-function sheetRot(v){const n=!v;v=v||{name:"",inst:"",program:"FCPS",spec:"",year:"",unit:"Cardiac Surgery",sup:"",start:iso(TODAY),end:"",cnic:"",pmdc:"",mobile:"",email:"",letter:"",notes:""};
+function sheetVisRot(v){const n=!v;v=v||{name:"",inst:"",program:"FCPS",spec:"",year:"",unit:"Cardiac Surgery",sup:"",start:iso(TODAY),end:"",cnic:"",pmdc:"",mobile:"",email:"",letter:"",notes:""};
  openSheet(n?"Add rotating trainee":"Edit · Dr. "+v.name,`<label class="f">Full name <span class="h">without "Dr."</span><input name="name" value="${esc(v.name)}"></label>
  <label class="f">Parent institute<input name="inst" value="${esc(v.inst||"")}" list="rot-inst" placeholder="e.g. Holy Family Hospital, Rawalpindi"></label><datalist id="rot-inst">${[...new Set(visList().map(x=>x.inst).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
  <div class="grid2"><label class="f">Programme<select name="program">${opt(ROT_PROGS,v.program||"FCPS")}</select></label><label class="f">Their specialty<input name="spec" value="${esc(v.spec||"")}" placeholder="e.g. General Surgery"></label></div>
@@ -156,9 +156,9 @@ document.addEventListener("click",e=>{const r=e.target.closest("[data-rottab],[d
  if(r.dataset.rotlen){const s=document.querySelector('#sheetform [name="start"]'),en=document.querySelector('#sheetform [name="end"]');if(s&&s.value){const d=P(s.value);d.setMonth(d.getMonth()+ +r.dataset.rotlen);d.setDate(d.getDate()-1);en.value=iso(d)}return}
  if(r.dataset.att){if(isViewer())return;const[id,ds,s]=r.dataset.att.split("|"),v=visList().find(x=>x.id===id);if(!v)return;const cur=v.att?.[ds]?.s;markAtt(v,ds,cur===s?null:s);persist();const y=window.scrollY;render();window.scrollTo(0,y);return}
  if(r.dataset.attcyc){if(isViewer())return;const[id,ds]=r.dataset.attcyc.split("|"),v=visList().find(x=>x.id===id);if(!v)return;const order=[undefined,"P","A","L","H"],cur=v.att?.[ds]?.s,nx=order[(order.indexOf(cur)+1)%order.length];markAtt(v,ds,nx||null);persist();const y=window.scrollY;render();window.scrollTo(0,y);return}
- const act=r.dataset.act;if(act==="rot-add")return sheetRot();if(act==="rot-off")return sheetRotOff();
+ const act=r.dataset.act;if(act==="rot-add")return sheetVisRot();if(act==="rot-off")return sheetRotOff();
  const v=visList().find(x=>x.id===r.dataset.id);if(!v)return;
- if(act==="rot-edit")return sheetRot(v);if(act==="rot-cert")return sheetRotCert(v);
+ if(act==="rot-edit")return sheetVisRot(v);if(act==="rot-cert")return sheetRotCert(v);
  if(act==="rot-pin"){v.pin=rotPin();log(`New attendance PIN for ${visName(v)}`,(v.kind==="obs"?"obs-":"rot-")+v.id);render();return}
  if(act==="rot-del"){if(r.dataset.armed!=="1"){r.dataset.armed="1";r.textContent="Tap again to remove";return}DB.visitors=visList().filter(x=>x!==v);log(`Rotating trainee removed: Dr. ${v.name} (${v.inst})`);toast("Removed");go("rotating")}});
 document.addEventListener("input",e=>{if(e.target.id==="rotq"){UI.rotQ=e.target.value;const p=e.target.selectionStart;render();const n=document.getElementById("rotq");n.focus();n.setSelectionRange(p,p)}});

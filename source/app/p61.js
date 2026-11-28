@@ -14,7 +14,7 @@ const wsHeld=w=>Array.isArray(w.regs)?regsOf(w).filter(holdsSeat).length:(+w.hel
 function wsCloseAt(w){const c=String(w.regClose||"");if(!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(c))return null;return new Date(c.length===10?c+"T23:59":c)}
 function wsCloseTxt(w){const d=wsCloseAt(w);if(!d)return"";const h=d.getHours(),m=String(d.getMinutes()).padStart(2,"0");return`${fd(iso(d))}, ${(h%12)||12}:${m} ${h<12?"am":"pm"}`}
 /* is the form taking registrations now, and if not, why */
-function wsRegState(w){if(!w.regOpen)return{open:false,why:"off"};if(w.date&&w.date<iso(TODAY))return{open:false,why:"past"};
+function wsFormState(w){if(!w.regOpen)return{open:false,why:"off"};if(w.date&&w.date<iso(TODAY))return{open:false,why:"past"};
  const c=wsCloseAt(w);if(c&&c<=new Date())return{open:false,why:"date"};
  const seats=+w.seats||0,held=wsHeld(w);if(seats&&held>=seats&&wsWhenFull(w)==="close")return{open:false,why:"full"};return{open:true,why:""}}
 function wsClosedMsg(w,st){return st.why==="full"?`All ${w.seats} seats are filled. Registration is closed.`:st.why==="date"?`Registration closed on ${wsCloseTxt(w)}.`:st.why==="past"?"Registration is closed.":"Registration is not open."}
@@ -36,13 +36,13 @@ function wsSeatBox(w){const seats=+w.seats||0,held=Math.min(wsHeld(w),seats||wsH
   const ch=[];if(nc!==oc)ch.push(nc?`registration closes ${wsCloseTxt(w)}`:"no closing date");if(nw!==ow)ch.push(nw==="wait"?"waiting list when full":"form closes when full");if(ch.length)wlog(w,"Registration: "+ch.join("; "));return r}}}
 
 /* workshop page: the real state of the form, the closing time, and the right wording for "when full" */
-{const _p=regPanel;regPanel=function(w){let h=_p(w);if(!h)return h;const st=wsRegState(w),c=wsCloseTxt(w);
+{const _p=regPanel;regPanel=function(w){let h=_p(w);if(!h)return h;const st=wsFormState(w),c=wsCloseTxt(w);
  if(wsWhenFull(w)==="close")h=h.replace("the rest go to the waiting list.","then the form closes.");
  const pill=st.open?'<span class="pill p-ric">Form open</span>':w.regOpen?`<span class="pill p-pause">Closed: ${st.why==="full"?"all seats filled":st.why==="date"?"closing date passed":"workshop date passed"}</span>`:'<span class="pill p-done">Form closed</span>';
  h=h.replace(w.regOpen?'<span class="pill p-ric">Form open</span>':'<span class="pill p-done">Form closed</span>',pill+(c?` · closes ${esc(c)}`:" · no closing date")+` · when full: ${wsWhenFull(w)==="wait"?"waiting list":"closes"}`);return h}}
 
 /* the participant view inside the app (prototype and "Fill as participant") follows the same rules */
-{const _s=submitReg;submitReg=function(){const w=DB.workshops.find(x=>x.id===route.id),st=w&&wsRegState(w);if(st&&!st.open){const er=document.getElementById("rgerr");if(er)er.textContent=wsClosedMsg(w,st);return}return _s.apply(this,arguments)}}
+{const _s=submitReg;submitReg=function(){const w=DB.workshops.find(x=>x.id===route.id),st=w&&wsFormState(w);if(st&&!st.open){const er=document.getElementById("rgerr");if(er)er.textContent=wsClosedMsg(w,st);return}return _s.apply(this,arguments)}}
 
 if(!document.getElementById("seat-css"))document.head.insertAdjacentHTML("beforeend",`<style id="seat-css">.seatbox{display:grid;gap:6px}.seatline{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .seatbar{height:10px;border-radius:999px;background:rgba(0,0,0,.08);overflow:hidden}.seatbar span{display:block;height:100%;background:var(--brand,#6D1F2B);border-radius:999px}</style>`);
