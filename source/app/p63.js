@@ -19,6 +19,9 @@ const DMET_EMBLEM="__DMET__",DMET_SEAL="__DMETSEAL__";
 /* ---------- 1. logo in printed papers ---------- */
 function dmetPdfLogo(doc,x,y,h){try{if(!/^data:image\/png/.test(DMET_EMBLEM))return;const w=h*0.804;doc.addImage(DMET_EMBLEM,"PNG",x+(h-w)/2,y,w,h)}catch(e){}}
 
+/* form and sheet headers: RIC logo, then the DME&T emblem */
+function dmetHeadLogos(){const r=(document.querySelector('img[alt="RIC logo"]')||{}).src||"";return`<span class="fh-logos">${r?`<img class="fh-ric" src="${r}" alt="">`:""}<img class="fh-dmet" src="${DMET_EMBLEM}" alt=""></span>`}
+
 /* ---------- 2. home link ---------- */
 document.addEventListener("click",e=>{const t=e.target.closest(".appbar [data-go-home],.appbar .t h1");if(!t)return;e.preventDefault();if(document.body.classList.contains("navopen"))document.body.classList.remove("navopen");if(route.v==="overview"&&!route.id){scrollTo({top:0,behavior:"smooth"});return}location.hash="#overview"});
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches(".appbar [data-go-home],.appbar .t h1")){e.preventDefault();e.target.click()}});
@@ -99,7 +102,9 @@ if(!document.getElementById("dmet-css"))document.head.insertAdjacentHTML("before
 .appbar img.dmet-logo{width:auto;height:46px;border-radius:0;background:none;padding:0;box-shadow:none}
 .appbar [data-go-home],.appbar .t h1{cursor:pointer}
 @media(max-width:640px){.appbar img.dmet-logo{display:block;height:38px}.appbar img.ric-logo{display:none}}
-.fbhead img{border-radius:0;background:none;padding:0;box-shadow:none;object-fit:contain;width:auto;height:56px}
+.fh-logos{display:flex;gap:8px;align-items:center;flex:none}.fbhead .fh-logos img{object-fit:contain;flex:none}.fbhead img.fh-dmet{border-radius:0;background:none;padding:0;box-shadow:none;width:auto;height:58px}
+.cert .logos{display:flex;gap:30px;align-items:center;justify-content:center}.cert .logo.dmet{width:auto;height:147px}
+.kio-h img.kio-dmet{width:auto;border-radius:0;background:none;padding:0;box-shadow:none}
 .solo-card .dmet-seal{display:block;width:150px;height:auto;margin:0 auto 10px}
 .atric{display:grid;gap:8px}.sech2{margin:0;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .arr-list{list-style:none;margin:0;padding:0;display:grid;gap:4px}.arr-row{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--sunk)}

@@ -52,6 +52,7 @@ function omrSheet(doc, cfg, qrcode){
     if(it.q%5===0&&ri<its.length-1){doc.setDrawColor(...light);doc.setLineWidth(.15);doc.line(x,y+pitch/2,x+colW,y+pitch/2)}})}
   /* 6. footer */
   T("Invigilator's signature ______________________",19,268.8,{s:8,c:mid});
+  if(cfg.logo2)try{doc.addImage(cfg.logo2,"PNG",101.2,262.4,7.6,9.5)}catch(e){}
   T(`Sheet ${cfg.qr.split("|").slice(1).join("-")}`,191,268.8,{a:"right",s:7,c:mid});
   doc.setDrawColor(...light);doc.setLineWidth(.25);doc.setLineDashPattern([1,1],0);doc.line(15,276,195,276);doc.setLineDashPattern([],0);
   T("One answer per question. Do not fold the sheet or write near the black squares. Leave this strip blank.",105,280,{a:"center",s:6.5,c:mid});

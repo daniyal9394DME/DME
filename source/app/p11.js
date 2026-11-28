@@ -10,7 +10,7 @@ const CERT_TPL={
 const CERT_GRP={participant:"Participants",faculty:"Faculty and facilitators",organiser:"Organisers",merit:"Top scorers"};
 const CERT_TOK={participant:["Workshop","Date","Department","Venue","Role"],faculty:["Workshop","Date","Department","Venue","Role"],organiser:["Workshop","Date","Department","Venue","Role"],merit:["Position","Specialty","Year","Marks","Exam","Session","Date"]};
 const POS_WORD=["First","Second","Third","Fourth","Fifth"];
-function defCertCfg(){return{sigs:[{n:"Name",t:"Executive Director",on:true},{n:"Dr. Daniyal Ahmad Kamal",t:"Director Medical Education",on:true},{n:"Name",t:"HOD Research Cell",on:true}],nameStyle:"script",nameCase:"asis",quality:"high"}}
+function defCertCfg(){return{sigs:[{n:"Name",t:"Executive Director",on:true},{n:"Dr. Daniyal Ahmad Kamal",t:"Director Medical Education and Training",on:true},{n:"Name",t:"HOD Research Cell",on:true}],nameStyle:"script",nameCase:"asis",quality:"high"}}
 function certOf(o,kind){if(!o.cert){const yr=(o.date||o.month||iso(TODAY)).slice(0,4);o.cert={prefix:`RIC/DME/${yr}/${o.id}-`,tpl:{},sigs:null,issued:[],extra:[],off:[],issueDate:o.date&&o.date>iso(TODAY)?o.date:iso(TODAY),top:1,by:"specyear",passOnly:true}}return o.cert}
 const certTpl=(C,g)=>({...CERT_TPL[g],...(C.tpl[g]||{})});
 const certSigs=C=>C.sigs||DB.certCfg.sigs;
@@ -45,7 +45,7 @@ function certArt(o){const sg=o.sigs.filter(s=>s.on);
  return`<div class="cert ${o.nameStyle==="serif"?"serif-name":""}"><div class="wm"></div><div class="b1"></div><div class="b2"></div><div class="b3"></div>
  ${[1,2,3,4].map(i=>`<div class="corner c${i}">${CORNER}</div>`).join("")}
  <div class="serial"><span class="lbl">Serial No.</span><br><span class="serial-val">${esc(o.serial)}</span></div>
- <div class="inner"><img class="logo" src="__CERTLOGO__" alt=""><div class="inst">RAWALPINDI INSTITUTE OF CARDIOLOGY</div><div class="dept">DEPARTMENT OF MEDICAL EDUCATION</div>
+ <div class="inner"><div class="logos"><img class="logo" src="__CERTLOGO__" alt=""><img class="logo dmet" src="__DMET__" alt=""></div><div class="inst">RAWALPINDI INSTITUTE OF CARDIOLOGY</div><div class="dept">DEPARTMENT OF MEDICAL EDUCATION AND TRAINING</div>
  <div class="titlewrap"><span class="rule"></span><div class="title">${esc(o.t.title)}</div><span class="rule r"></span></div><div class="csub">${esc(o.t.sub)}</div>
  <div class="pres">${esc(o.t.pres)}</div><div class="name">${esc(o.name)}</div><div class="desc">${certDesc(o.t.desc,o.vals)}</div>
  <div class="sigs">${sg.map(s=>`<div class="sig"><div class="line"></div><div class="nm">${esc(s.n)}</div><div class="ttl">${esc(s.t)}</div></div>`).join("")}</div></div></div>`}
