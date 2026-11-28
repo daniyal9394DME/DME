@@ -78,6 +78,7 @@ Answer-sheet (OMR) reading in `source/omr/omrread.js` was tuned on real scans th
 - QR codes: `qrSvg` (`ws2.js`) draws them; `p60.js` tags each with its link (`data-qr`) and adds Copy QR picture / Download QR / Download poster / Share to every full-screen QR, and a "QR picture" button to small ones on a page.
 - Workshop registration closing date (`w.regClose`, Pakistan time) and "when full" (`w.whenFull`: `close` default, or `wait` for a waiting list); seats filled shown on the form: `p61.js`, enforced in the database by `08_ws_reg_close.sql`. `wsRegState(w)` says whether the form is open and why not.
 - Dashboard: "At RIC now and waiting" block, logo/title opens the dashboard, and "Arrange dashboard" (block and card order and visibility) saved per signed-in person in the `uprefs` collection (viewers: on the device): `p63.js`.
+- Start-up screen (animated DME&T emblem, gold ring, heartbeat line, loading step): markup and CSS in `source/build/splash.html` (placed before the top bar so it shows at once), logic in `p64.js` (`splashMsg(text)` shows a step; it fades when `#main` first gets content).
 - Search, day change, update notice, dashboard attention items: `p56.js`. Recently opened: `p38.js`.
 
 ## Before you change anything the first time
