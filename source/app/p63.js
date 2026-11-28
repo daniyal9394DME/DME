@@ -14,7 +14,9 @@
       each), so it follows them to any phone or computer. Viewers, who
       cannot save records, keep it on their device.
    ===================================================================== */
-const DMET_EMBLEM="__DMET__",DMET_SEAL="__DMETSEAL__";
+/* one copy of each picture in the page: the emblem is on the start-up screen, the seal in the top bar */
+const DMET_EMBLEM=(document.querySelector("#splash .sp-logo")||{}).src||"",DMET_SEAL=(document.querySelector(".appbar img.dmet-logo")||{}).src||"";
+const DMET_IMG=new Image();if(DMET_EMBLEM)DMET_IMG.src=DMET_EMBLEM;
 
 /* ---------- 1. logo in printed papers ---------- */
 function dmetPdfLogo(doc,x,y,h){try{if(!/^data:image\/png/.test(DMET_EMBLEM))return;const w=h*0.804;doc.addImage(DMET_EMBLEM,"PNG",x+(h-w)/2,y,w,h)}catch(e){}}
@@ -99,9 +101,9 @@ if(typeof VIEW_ACTS!=="undefined")["dash-arrange","dash-reset"].forEach(k=>VIEW_
 document.addEventListener("click",e=>{if(!e.target.closest('[data-act="dash-arrange-go"]'))return;closeSheet();location.hash="#overview";setTimeout(dashSheet,250)});
 
 if(!document.getElementById("dmet-css"))document.head.insertAdjacentHTML("beforeend",`<style id="dmet-css">
-.appbar img.dmet-logo{width:auto;height:46px;border-radius:0;background:none;padding:0;box-shadow:none}
+.appbar img.dmet-logo{width:46px;height:46px;border-radius:50%;background:#fff;padding:1px;object-fit:contain}
 .appbar [data-go-home],.appbar .t h1{cursor:pointer}
-@media(max-width:640px){.appbar img.dmet-logo{display:block;height:38px}.appbar img.ric-logo{display:none}}
+@media(max-width:640px){.appbar img.dmet-logo{display:block;width:40px;height:40px}.appbar img.ric-logo{display:none}}
 .fh-logos{display:flex;gap:8px;align-items:center;flex:none}.fbhead .fh-logos img{object-fit:contain;flex:none}.fbhead img.fh-dmet{border-radius:0;background:none;padding:0;box-shadow:none;width:auto;height:58px}
 .cert .logos{display:flex;gap:30px;align-items:center;justify-content:center}.cert .logo.dmet{width:auto;height:147px}
 .kio-h img.kio-dmet{width:auto;border-radius:0;background:none;padding:0;box-shadow:none}

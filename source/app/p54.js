@@ -218,7 +218,7 @@ async function obsPhotos(){const L=[...document.querySelectorAll("img[data-obsph
 {const _r=render;render=function(){_r();try{obsKioskMarks();obsPhotos()}catch(e){}}}
 
 /* ---------- profile ---------- */
-function obsCal(v,can){const t=iso(TODAY),months=[];for(let m=v.start.slice(0,7);m<=(v.left||v.end).slice(0,7);m=mAdd(m,1))months.push(m);
+function obsCal(v,can){const t=iso(TODAY),months=[];if(v.start&&(v.left||v.end))for(let m=v.start.slice(0,7);m<=(v.left||v.end).slice(0,7);m=mAdd(m,1))months.push(m);
  return months.map(m=>{const f=P(m+"-01"),st0=new Date(f);st0.setDate(1-((f.getDay()+6)%7));const cells=[];for(let k=0;k<42;k++){const d=new Date(st0);d.setDate(st0.getDate()+k);cells.push(d)}
   const last=cells.findLastIndex(d=>iso(d).slice(0,7)===m),rowsN=Math.ceil((last+1)/7);
   return`<div class="attcal"><h4>${f.toLocaleDateString("en-GB",{month:"long",year:"numeric"})}</h4><div class="acg">${["M","T","W","T","F","S","S"].map(x=>`<span class="acgh">${x}</span>`).join("")}${cells.slice(0,rowsN*7).map(d=>{const ds=iso(d),inR=ds>=v.start&&ds<=(v.left||v.end)&&ds.slice(0,7)===m,mk=v.att?.[ds],off=rotOff().includes(d.getDay());
