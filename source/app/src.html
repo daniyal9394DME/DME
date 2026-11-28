@@ -351,7 +351,7 @@ function timeline(p){
  return`<ul class="tl">${ev.map(e=>`<li class="k-${e.k}"><div class="d">${e.d?fd(e.d):"Date not recorded"}</div><div class="e">${esc(e.e)}${e.ref&&e.ref[0]!=="status"||e.ref&&e.by!=="Import"&&e.by!=="Registration form"?`<span class="ops"><button class="btn link" data-edit="${e.ref[0]}" data-id="${e.ref[1]}">Edit</button><button class="btn link" data-del="${e.ref[0]}" data-id="${e.ref[1]}">Delete</button></span>`:""}</div>${e.n?`<div class="n">${esc(e.n)}</div>`:""}${e.by?`<div class="by">Entered by ${esc(e.by)}</div>`:""}</li>`).join("")}</ul>`}
 function vPgt(){
  const p=DB.pgts.find(x=>x.id===route.id);if(!p)return`<div class="panel">PGT not found. <a href="#pgts">Back to PGTs</a></div>`;
- const c=CUR.get(p.id),f=checks(p,c),ini=p.name.split(" ").map(w=>w[0]).slice(0,2).join("");
+ const c=CUR.get(p.id),f=checks(p,c),ini=String(p.name||"").split(" ").map(w=>w[0]).slice(0,2).join("");
  return`<div><a href="#${p.reg==="Pending"?"verify":"pgts"}" class="btn link" style="padding-left:0">← ${p.reg==="Pending"?"Verification":"All PGTs"}</a></div>
  <div class="panel"><div class="prof"><div class="avatar" aria-hidden="true">${esc(ini)}</div>
   <div class="who"><div class="code">${esc(p.code)||"No PGT ID yet"}</div><h2>${pgtName(p)}</h2>
@@ -383,7 +383,7 @@ function vVerify(){
  const pend=DB.pgts.filter(p=>p.reg==="Pending"),rej=DB.pgts.filter(p=>p.reg==="Rejected");
  const card=p=>{const c=CUR.get(p.id);const calcYear=c.year,calcComp=p.start&&p.dur?iso(new Date(addM(p.start,Math.round(p.dur*12))-864e5)):null;
   const issues=[];if(p.declYear&&p.declYear!==calcYear)issues.push(`Declared Year ${p.declYear}, calculated Year ${calcYear}`);if(p.declComp&&p.declComp!==calcComp)issues.push(`Declared completion ${fd(p.declComp)}, calculated ${fd(calcComp)}. The declared date will be kept as the official date.`);
-  return`<div class="panel" style="display:grid;gap:12px"><div class="prof"><div class="avatar" aria-hidden="true">${esc(p.name.split(" ").map(w=>w[0]).join("").slice(0,2))}</div>
+  return`<div class="panel" style="display:grid;gap:12px"><div class="prof"><div class="avatar" aria-hidden="true">${esc(String(p.name||"?").split(" ").map(w=>w[0]||"").join("").slice(0,2))}</div>
    <div class="who"><h2 style="font-size:22px">${pgtName(p)} ${p.example?'<span class="pill p-done" style="vertical-align:4px">Example</span>':""}</h2><div class="meta"><span>${esc(p.spec)} · ${esc(p.program)}</span><span>Submitted ${fd(p.submitted)}</span></div></div>
    <div class="actions"><button class="btn primary" data-act="verify" data-id="${p.id}">Verify</button><button class="btn danger" data-act="reject" data-id="${p.id}">Reject</button><a class="btn" href="#pgt-${p.id}">Open</a></div></div>
    <dl class="kv"><dt>Training</dt><dd>${fd(p.start)} · ${p.dur} years</dd><dt>Supervisor</dt><dd>${esc(facName(c.sup))}</dd><dt>Posting</dt><dd>${c.pk==="rot"?"On rotation at "+esc(c.rotSite):"At RIC"}</dd><dt>Domicile</dt><dd>${esc(p.domicile)}</dd>

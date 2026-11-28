@@ -25,7 +25,7 @@ function vLeaves(){
  const rows=all.filter(x=>(UI.lvf==="all"||x.s.toLowerCase()===UI.lvf)&&(!UI.lvtype||x.l.type===UI.lvtype)&&(!UI.lvq||(x.p.name+" "+x.p.code).toLowerCase().includes(UI.lvq.toLowerCase())))
   .sort((a,b)=>UI.lvf==="ended"?(a.l.end<b.l.end?1:-1):(a.l.start<b.l.start?-1:1));
  const yr=String(TODAY.getFullYear());
- const byType=DB.leaveTypes.map(t=>[t.name,all.filter(x=>x.l.type===t.name&&x.l.start.startsWith(yr)).reduce((s,x)=>s+days(P(x.l.end),P(x.l.start))+1,0)]).filter(x=>x[1]);
+ const byType=DB.leaveTypes.map(t=>[t.name,all.filter(x=>x.l.type===t.name&&String(x.l.start||"").startsWith(yr)&&x.l.end).reduce((s,x)=>s+days(P(x.l.end),P(x.l.start))+1,0)]).filter(x=>x[1]);
  LAST.leaves=rows;return`<div class="head"><div><h2>Leave</h2><p>Add leave for any active PGT. Leave never changes a completion date.</p></div><div class="actions">${xbtn("leaves")}</div></div>
  <div class="panel" style="display:grid;gap:14px"><h3 style="margin:0">Add leave</h3>
   <div class="formgrid">

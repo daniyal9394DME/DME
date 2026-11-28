@@ -2,7 +2,7 @@ const SAMPLE_RESULTS=__SAMPLE__;
 /* =====================================================================
    PHASE 8: roll numbers from PGT ID, Evalbee result import, exam dashboard
    ===================================================================== */
-const rollOf=p=>{const m=(p.code||"").match(/^PGT\/(\d{2})\/(\d{1,2})\/(\d+)$/);return m?m[1]+m[2]+m[3]:""};
+const rollOf=p=>{const m=String(p.code||"").match(/^PGT\/(\d{2})\/(\d{1,2})\/(\d+)$/);return m?m[1]+m[2]+m[3]:""};
 function genRolls(x){const C=exCands(x);x.roll={};C.forEach(p=>x.roll[p.id]=rollOf(p));const miss=C.filter(p=>!x.roll[p.id]).length;
  xlog(x,`${C.length} roll numbers set from PGT IDs${miss?`; ${miss} PGTs have no PGT ID`:""}`);persist();render()}
 EXPORTS.idchanges=()=>({file:`PGT ID changes ${iso(TODAY)}`,sheets:[sheetFrom("PGT IDs",verified().filter(p=>p.oldCode!==undefined).map(p=>({"Name":"Dr. "+p.name,"Specialty":p.spec,"Inducted":sessOf(p.start)||"","Registered on":p.regAt?new Date(p.regAt).toLocaleString("en-GB"):"","Previous PGT ID":p.oldCode||"(none)","PGT ID now":p.code,"Roll no.":rollOf(p),"Changed":p.oldCode===p.code?"":"Yes"})).sort((a,b)=>a["PGT ID now"]<b["PGT ID now"]?-1:1))]});

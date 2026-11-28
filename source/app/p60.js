@@ -25,7 +25,7 @@ function qrPoster(url,title,caption){const W=1240,H=1754,c=document.createElemen
  const q=qrCanvas(url,900),qs=Math.min(900,H-y-330);g.drawImage(q,(W-qs)/2,y+30,qs,qs);
  g.fillStyle="#6D1F2B";g.font="bold 48px Arial,sans-serif";g.fillText("Scan with your phone camera",W/2,y+30+qs+80);g.fillStyle="#6E625A";g.font="26px monospace";g.fillText(url.length>80?url.slice(0,80)+"…":url,W/2,y+30+qs+135);return c}
 /* RIC logo and the DME&T emblem side by side, centred */
-function qrLogos(g,W,y,h){const ric=document.querySelector('img[alt="RIC logo"]'),dm=document.querySelector('img.dmet-logo');const ok=i=>i&&i.complete&&i.naturalWidth;
+function qrLogos(g,W,y,h){const ric=document.querySelector('img[alt="RIC logo"]'),dm=typeof DMET_IMG!=="undefined"?DMET_IMG:null;const ok=i=>i&&i.complete&&i.naturalWidth;
  const wd=ok(dm)?h*dm.naturalWidth/dm.naturalHeight:0,gap=ok(ric)&&ok(dm)?40:0,tot=(ok(ric)?h:0)+gap+wd;let x=(W-tot)/2;
  try{if(ok(ric)){g.drawImage(ric,x,y,h,h);x+=h+gap}if(ok(dm))g.drawImage(dm,x,y,wd,h)}catch(e){}}
 const qrBlob=c=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("Could not make the picture")),"image/png"));
