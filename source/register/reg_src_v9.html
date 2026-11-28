@@ -23,7 +23,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .wrap{max-width:720px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 header.lh{background:linear-gradient(135deg,#6D1F2B,#521521);color:#fff;border-bottom:3px solid var(--gold)}
 header.lh .wrap{display:flex;align-items:center;gap:12px;padding-block:14px}
-.lh img{width:46px;height:46px;border-radius:50%;background:#fff;padding:2px;object-fit:contain;flex:none}
+.lh img{width:46px;height:46px;border-radius:50%;background:#fff;padding:2px;object-fit:contain;flex:none}.lh img.dmet{width:auto;height:48px;border-radius:0;background:none;padding:0}
 .lh .t{flex:1;min-width:0}
 .lh .inst{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.85;font-weight:600}
 .lh h1{font-family:var(--f-display);font-weight:600;font-size:clamp(22px,5vw,28px);margin:2px 0 0;line-height:1.15}
@@ -90,7 +90,7 @@ dl.sum dd{margin:0;min-width:0;overflow-wrap:anywhere}
 </style>
 
 <header class="lh"><div class="wrap">
-  <img src="__RIC__" alt="RIC logo">
+  <img src="__RIC__" alt="RIC logo"><img class="dmet" src="__DMET__" alt="DME&amp;T logo">
   <div class="t"><div class="inst">Rawalpindi Institute of Cardiology</div><h1>PGT Registration</h1><div class="sub">Medical Education and Training · fill once when you join RIC</div></div>
 </div></header>
 <nav class="rail" aria-label="Steps"><div class="wrap"><ol id="rail"></ol></div></nav>

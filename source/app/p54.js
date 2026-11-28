@@ -80,7 +80,7 @@ const obsWa=(v,kind,label,f)=>waNum(v.mobile)?`<a class="btn small" target="_bla
 async function obsDl(name,blob){try{await (DL||BROWSER_DL).save({filename:name,data:blob})}catch(e){if(e?.code!=="declined")toast("The file could not be saved in this view")}}
 const obsFileName=v=>visName(v).replace(/[^A-Za-z0-9 .]+/g,"").trim();
 const obsLogo=()=>document.querySelector('img[alt="RIC logo"]')?.src||document.querySelector(".fbhead img")?.src;
-const OBS_COPIES=[["ACCOUNTS COPY","Accounts"],["ADMIN COPY","Admin"],["APPLICANT COPY","Paid"],["ME&T COPY","ME&T"]];
+const OBS_COPIES=[["ACCOUNTS COPY","Accounts"],["ADMIN COPY","Admin"],["APPLICANT COPY","Paid"],["DME&T COPY","DME&T"]];
 const OBS_PAYTO="Department of Medical Education Fund";
 const obsPayTo=c=>!c.payTo||c.payTo==="Accounts Office, RIC"?OBS_PAYTO:c.payTo;
 const obsRs=n=>`${Math.round(+n||0).toLocaleString("en-US")}/-`;
