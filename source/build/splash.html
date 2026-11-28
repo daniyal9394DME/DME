@@ -1,0 +1,44 @@
+<!-- start-up screen: shown while the app loads; removed by p64.js when the first page appears -->
+<div id="splash" role="status" aria-live="polite"><style>
+#splash{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:radial-gradient(120% 90% at 50% 38%,#fff 0%,#FBF6EE 55%,#F3E9DA 100%);transition:opacity .45s ease,visibility .45s}
+#splash.out{opacity:0;visibility:hidden}
+#splash .sp{display:grid;justify-items:center;gap:14px;padding:24px;text-align:center;font-family:"Source Sans 3","Segoe UI",Roboto,Arial,sans-serif}
+#splash .sp-mark{position:relative;width:190px;height:190px;display:grid;place-items:center}
+#splash .sp-ring{position:absolute;inset:0;animation:spspin 9s linear infinite}
+#splash .sp-ring circle{fill:none;stroke:#B08D57;stroke-width:1.6;stroke-linecap:round;stroke-dasharray:118 30 4 30;opacity:.85}
+#splash .sp-ring2{position:absolute;inset:14px;animation:spspin 14s linear infinite reverse}
+#splash .sp-ring2 circle{fill:none;stroke:#6D1F2B;stroke-width:1;stroke-dasharray:2 7;opacity:.45}
+#splash .sp-glow{position:absolute;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(176,141,87,.42),rgba(176,141,87,0) 70%);animation:spglow 1.6s ease-in-out infinite}
+#splash .sp-logo{width:112px;height:auto;position:relative;animation:spbeat 1.6s ease-in-out infinite;transform-origin:50% 55%;filter:drop-shadow(0 6px 14px rgba(109,31,43,.22))}
+#splash .sp-ecg{width:230px;height:42px}
+#splash .sp-ecg path{fill:none;stroke:#6D1F2B;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:320;stroke-dashoffset:320;animation:spdraw 1.6s ease-in-out infinite}
+#splash .sp-ecg .dot{fill:#B08D57;animation:spdot 1.6s ease-in-out infinite}
+#splash .sp-t{font:700 26px/1.1 "Source Serif 4",Georgia,serif;color:#6D1F2B;letter-spacing:.01em;opacity:0;animation:spin .7s .15s ease forwards}
+#splash .sp-t i{font-style:normal;color:#B08D57}
+#splash .sp-s{font-size:13.5px;color:#6E625A;max-width:300px;opacity:0;animation:spin .7s .35s ease forwards}
+#splash .sp-m{font-size:14px;color:#231A17;min-height:1.4em;opacity:0;animation:spin .6s .55s ease forwards}
+#splash .sp-m span{display:inline-block;animation:spblink 1.2s infinite}#splash .sp-m span:nth-child(2){animation-delay:.2s}#splash .sp-m span:nth-child(3){animation-delay:.4s}
+@keyframes spbeat{0%,48%,100%{transform:scale(1)}12%{transform:scale(1.085)}22%{transform:scale(.99)}32%{transform:scale(1.055)}}
+@keyframes spglow{0%,48%,100%{transform:scale(.85);opacity:.35}12%{transform:scale(1.18);opacity:.95}32%{transform:scale(1.08);opacity:.7}}
+@keyframes spdraw{0%{stroke-dashoffset:320}55%{stroke-dashoffset:0;opacity:1}85%{stroke-dashoffset:0;opacity:0}100%{stroke-dashoffset:320;opacity:0}}
+@keyframes spdot{0%{transform:translateX(0);opacity:0}5%{opacity:1}55%{transform:translateX(226px);opacity:1}70%,100%{transform:translateX(226px);opacity:0}}
+@keyframes spspin{to{transform:rotate(360deg)}}
+@keyframes spin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes spblink{0%,100%{opacity:.2}50%{opacity:1}}
+@media (prefers-color-scheme:dark){html:not([data-theme="light"]) #splash{background:radial-gradient(120% 90% at 50% 38%,#2A1E1B 0%,#1E1614 60%,#16110F 100%)}html:not([data-theme="light"]) #splash .sp-t{color:#E7A9B0}html:not([data-theme="light"]) #splash .sp-s,html:not([data-theme="light"]) #splash .sp-m{color:#D8CABF}html:not([data-theme="light"]) #splash .sp-ecg path{stroke:#E7A9B0}}
+html[data-theme="dark"] #splash{background:radial-gradient(120% 90% at 50% 38%,#2A1E1B 0%,#1E1614 60%,#16110F 100%)}html[data-theme="dark"] #splash .sp-t{color:#E7A9B0}html[data-theme="dark"] #splash .sp-s,html[data-theme="dark"] #splash .sp-m{color:#D8CABF}html[data-theme="dark"] #splash .sp-ecg path{stroke:#E7A9B0}
+@media (prefers-reduced-motion:reduce){#splash *{animation:none!important}#splash .sp-t,#splash .sp-s,#splash .sp-m{opacity:1}#splash .sp-ecg path{stroke-dashoffset:0}}
+</style>
+ <div class="sp">
+  <div class="sp-mark" aria-hidden="true">
+   <svg class="sp-ring" viewBox="0 0 190 190"><circle cx="95" cy="95" r="90"/></svg>
+   <svg class="sp-ring2" viewBox="0 0 162 162"><circle cx="81" cy="81" r="78"/></svg>
+   <div class="sp-glow"></div>
+   <img class="sp-logo" src="__DMET__" alt="">
+  </div>
+  <svg class="sp-ecg" viewBox="0 0 230 42" aria-hidden="true"><path d="M2 24H72L80 24 86 12 94 36 102 4 110 32 116 24H132L138 19 144 24H228"/><circle class="dot" cx="2" cy="24" r="3"/></svg>
+  <div class="sp-t">DME<i>&amp;</i>T Office</div>
+  <div class="sp-s">Department of Medical Education and Training<br>Rawalpindi Institute of Cardiology</div>
+  <div class="sp-m" id="splash-msg">Starting<span>.</span><span>.</span><span>.</span></div>
+ </div>
+</div>
