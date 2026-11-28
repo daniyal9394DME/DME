@@ -3,6 +3,7 @@
 -- and uploaded files are kept. Run 02_pilot_setup.sql straight after this.
 drop table if exists public.dme_records cascade;
 drop table if exists public.dme_staff cascade;
+drop function if exists public.dme_usage();
 drop function if exists public.dme_public_form(text, text);
 drop function if exists public.dme_public_lists();
 drop function if exists public.dme_submit_reg(text, jsonb, text, text);

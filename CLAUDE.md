@@ -16,7 +16,7 @@
 ## Golden rules
 1. **This repository is public. No personal data in it, ever.** No real trainee, faculty, applicant or patient details: names lists, CNIC, mobile numbers, emails, scans, answer sheets, result files, `dme-initial-data.json`, `data*.json`, `*-update*.json`, `source/private/`. Test data must be made up (see `source/sample/`).
 2. **Never touch `config.js`.** Only the publishable (anon) key belongs there. A service_role key must never appear anywhere.
-3. **Never change the live database yourself.** A database change goes in a new numbered file in `source/sql/` (next is `09_...sql`), written so it is safe to run twice. Also append it to `02_pilot_setup.sql` and `03_update_biodata.sql` as earlier files were, and add any `drop function` to `00_reset.sql`. Record it in `source/sql/APPLIED.md` and ask the Director to run it in the Supabase SQL editor. Never ask him to run `00_reset.sql` or `02_pilot_setup.sql` on the live database.
+3. **Never change the live database yourself.** A database change goes in a new numbered file in `source/sql/` (next is `10_...sql`), written so it is safe to run twice. Also append it to `02_pilot_setup.sql` and `03_update_biodata.sql` as earlier files were, and add any `drop function` to `00_reset.sql`. Record it in `source/sql/APPLIED.md` and ask the Director to run it in the Supabase SQL editor. Never ask him to run `00_reset.sql` or `02_pilot_setup.sql` on the live database.
 4. **Never lose what already works.** Changes are additive. Records saved by older versions must keep working: read old shapes, don't break them.
 5. **Every release:**
    1. bump `const V="dme-vNN"` in `source/hosting/sw.js`;
@@ -82,6 +82,7 @@ Answer-sheet (OMR) reading in `source/omr/omrread.js` was tuned on real scans th
 - Dashboard: "At RIC now and waiting" block, logo/title opens the dashboard, and "Arrange dashboard" (block and card order and visibility) saved per signed-in person in the `uprefs` collection (viewers: on the device): `p63.js`.
 - Start-up screen (animated DME&T emblem, gold ring, heartbeat line, loading step): markup and CSS in `source/build/splash.html` (placed before the top bar so it shows at once), logic in `p64.js` (`splashMsg(text)` shows a step; it fades when `#main` first gets content).
 - Robustness (`p65.js`): `shapeFix()` runs before every page and gives missing lists and names the same empty value a new record gets (older or partly filled records); a page that still fails opens with a note, the basic details and Edit instead of doing nothing. Test with odd records in `source/tests/odd-records.js`.
+- Settings → Data and backup (`p67.js`): Health check (`healthRun()` opens every record and page in the background), Problems (collection `errs`, one record per page and reason with a count; filled by `pageSafe` and app errors; "Copy for Claude"), Storage used (`dme_usage()` from `09_usage.sql`; limits `lim_db_mb`, `lim_files_mb`).
 - Search, day change, update notice, dashboard attention items: `p56.js`. Recently opened: `p38.js`.
 
 ## Before you change anything the first time
