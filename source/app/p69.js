@@ -60,6 +60,10 @@ document.addEventListener("click",e=>{const b=e.target.closest('[data-act="nt-op
  if(b.dataset.act==="nt-settings"){document.getElementById("overlay").innerHTML="";return ntSheet()}
  if(b.classList.contains("nt-item")){ntMark(b.dataset.nt);document.getElementById("overlay").innerHTML="";go(b.dataset.href);ntBell()}});
 {const _r=render;render=function(){const r=_r.apply(this,arguments);try{ntBell()}catch(e){}return r}}
+/* the panel closes on a click or tap anywhere outside it, and on Esc */
+const ntShut=()=>{const o=document.getElementById("overlay");if(o&&o.querySelector(".ntpanel"))o.innerHTML=""};
+document.addEventListener("click",e=>{if(e.target.closest(".nt-scrim"))ntShut()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")ntShut()});
 if(typeof VIEW_ACTS!=="undefined")["nt-open","nt-all","nt-settings","nt-on","nt-off","nt-test"].forEach(k=>VIEW_ACTS.add(k));
 /* a tapped phone notification opens the page here when the app is already open */
 try{if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.dmeGo)location.hash="#"+e.data.dmeGo})}catch(e){}

@@ -7547,7 +7547,7 @@ setInterval(dayCheck,60000);document.addEventListener("visibilitychange",()=>{if
 {const _c=closeSheet;closeSheet=function(){_c();if(UI.dayStale){UI.dayStale=0;setTimeout(render,0)}}}
 
 /* 3 · new version available */
-const APP_BUILD="370c30e83d93";
+const APP_BUILD="438bd58eb6b6";
 let VER={seen:0,shown:0};
 function verCheck(force){if(typeof LIVE==="undefined"||!LIVE||APP_BUILD.indexOf("_")===0||VER.shown)return;const t=Date.now();if(!force&&t-VER.seen<10*60000)return;VER.seen=t;
  fetch("index.html?vc="+t,{cache:"no-store"}).then(r=>r.ok?r.text():"").then(h=>{const m=h.match(/const APP_BUILD="([0-9a-f]{8,})"/);if(m&&m[1]!==APP_BUILD)verNew()}).catch(()=>{})}
@@ -8431,6 +8431,10 @@ document.addEventListener("click",e=>{const b=e.target.closest('[data-act="nt-op
  if(b.dataset.act==="nt-settings"){document.getElementById("overlay").innerHTML="";return ntSheet()}
  if(b.classList.contains("nt-item")){ntMark(b.dataset.nt);document.getElementById("overlay").innerHTML="";go(b.dataset.href);ntBell()}});
 {const _r=render;render=function(){const r=_r.apply(this,arguments);try{ntBell()}catch(e){}return r}}
+/* the panel closes on a click or tap anywhere outside it, and on Esc */
+const ntShut=()=>{const o=document.getElementById("overlay");if(o&&o.querySelector(".ntpanel"))o.innerHTML=""};
+document.addEventListener("click",e=>{if(e.target.closest(".nt-scrim"))ntShut()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")ntShut()});
 if(typeof VIEW_ACTS!=="undefined")["nt-open","nt-all","nt-settings","nt-on","nt-off","nt-test"].forEach(k=>VIEW_ACTS.add(k));
 /* a tapped phone notification opens the page here when the app is already open */
 try{if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.dmeGo)location.hash="#"+e.data.dmeGo})}catch(e){}

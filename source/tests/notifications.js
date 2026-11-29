@@ -23,6 +23,11 @@ expect(['task_new:TN1','obs_new:VN1','pgt_new:PN1'].every(k=>items.includes(k))&
 await d.click('.nt-item[data-nt="task_new:TN1"]');await d.waitForTimeout(300);
 expect(await d.evaluate(()=>location.hash)==='#task-TN1','opening one goes to it');expect(await cnt()===c0-1,'and marks it read');
 await d.click('#bellbtn');await d.click('[data-act="nt-all"]');await d.waitForTimeout(200);expect(await cnt()===0,'mark all as read');
+await d.keyboard.press('Escape');await d.waitForTimeout(100);expect(!(await d.isVisible('.ntpanel')),'Esc closes the panel');
+await d.click('#bellbtn');await d.waitForTimeout(150);const vp=d.viewportSize();await d.mouse.click(vp.width/3,vp.height/2);await d.waitForTimeout(150);
+expect(!(await d.isVisible('.ntpanel')),'a click outside closes the panel');
+await d.click('#bellbtn');await d.waitForTimeout(150);await d.click('.ntpanel .nt-h');await d.waitForTimeout(150);expect(await d.isVisible('.ntpanel'),'a click inside keeps it open');
+await d.mouse.click(30,20);await d.waitForTimeout(150);expect(!(await d.isVisible('.ntpanel')),'a click on the top bar closes it');
 await d.keyboard.press('Escape');await d.evaluate(()=>{document.getElementById('overlay').innerHTML=''});
 // a new one after that is unread again
 await d.evaluate(()=>{DB.visitors.push({id:'VN2',kind:'obs',name:'Second Observer',unit:'Cath Lab',regAt:new Date(Date.now()+1000).toISOString(),fees:[]});persist();render()});await d.waitForTimeout(200);
