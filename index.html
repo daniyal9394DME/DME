@@ -7547,7 +7547,7 @@ setInterval(dayCheck,60000);document.addEventListener("visibilitychange",()=>{if
 {const _c=closeSheet;closeSheet=function(){_c();if(UI.dayStale){UI.dayStale=0;setTimeout(render,0)}}}
 
 /* 3 · new version available */
-const APP_BUILD="a59c270edb26";
+const APP_BUILD="5d2bea11c006";
 let VER={seen:0,shown:0};
 function verCheck(force){if(typeof LIVE==="undefined"||!LIVE||APP_BUILD.indexOf("_")===0||VER.shown)return;const t=Date.now();if(!force&&t-VER.seen<10*60000)return;VER.seen=t;
  fetch("index.html?vc="+t,{cache:"no-store"}).then(r=>r.ok?r.text():"").then(h=>{const m=h.match(/const APP_BUILD="([0-9a-f]{8,})"/);if(m&&m[1]!==APP_BUILD)verNew()}).catch(()=>{})}
@@ -8442,18 +8442,22 @@ const unb64u=s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");s+="===".slice((s.lengt
 const pushPub=()=>(DB.settings.push||{}).pub||"";
 const pushKinds=()=>NT_KINDS.filter(([k])=>ntCan(k)&&ntOn(k,"push")).map(([k])=>k);
 function pushSupport(){if(typeof LIVE==="undefined"||!LIVE)return"proto";if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))return isIOS()&&!isStandalone()?"ios":"no";return"yes"}
+/* the app's background helper (service worker): start it if it is not running, and never wait more than 8 seconds */
+async function swReady(){if(!("serviceWorker" in navigator))throw new Error("nosw");
+ let reg=await navigator.serviceWorker.getRegistration().catch(()=>null);if(!reg)reg=await navigator.serviceWorker.register("sw.js").catch(()=>null);if(!reg)throw new Error("nosw");
+ if(reg.active)return reg;return await Promise.race([navigator.serviceWorker.ready,new Promise((_,no)=>setTimeout(()=>no(new Error("nosw")),8000))])}
 async function pushState(){const s=pushSupport();if(s!=="yes")return s;if(!pushPub())return"notset";if(Notification.permission==="denied")return"denied";
- try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();return sub?"on":"off"}catch(e){return"off"}}
+ try{const reg=await swReady();const sub=await reg.pushManager.getSubscription();return sub?"on":"off"}catch(e){return e&&e.message==="nosw"?"nosw":"off"}}
 async function pushOn(){const st=pushSupport();if(st!=="yes"){toast(st==="ios"?"On iPhone, add the app to the Home Screen first":"This browser cannot show notifications");return}
  if(!pushPub()){toast("Phone notifications are not set up yet");return}
  const perm=await Notification.requestPermission();if(perm!=="granted"){toast("Notifications were not allowed. Allow them in the browser's site settings.");UI.pushSt=null;render();return}
- try{const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+ try{const reg=await swReady();let sub=await reg.pushManager.getSubscription();
   if(sub){const k=sub.options&&sub.options.applicationServerKey;if(k&&b64u(k)!==pushPub()){await sub.unsubscribe();sub=null}}
   sub=sub||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:unb64u(pushPub())});
   const{data,error}=await SYNC.sb.rpc("dme_push_save",{p_sub:sub.toJSON(),p_kinds:pushKinds(),p_ua:navigator.userAgent.slice(0,200)});
   if(error||(data&&data.error))throw new Error((error&&error.message)||data.error);toast("Phone notifications are on for this device")}catch(e){toast("Could not turn on: "+(e.message||e))}
- UI.pushSt=null;render()}
-async function pushOff(){try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){await SYNC.sb.rpc("dme_push_remove",{p_endpoint:sub.endpoint});await sub.unsubscribe()}toast("Phone notifications are off for this device")}catch(e){toast("Could not turn off: "+(e.message||e))}UI.pushSt=null;render()}
+ UI.pushSt=null;render();ntRefreshPanels()}
+async function pushOff(){try{const reg=await swReady();const sub=await reg.pushManager.getSubscription();if(sub){await SYNC.sb.rpc("dme_push_remove",{p_endpoint:sub.endpoint});await sub.unsubscribe()}toast("Phone notifications are off for this device")}catch(e){toast("Could not turn off: "+(e.message||e))}UI.pushSt=null;render();ntRefreshPanels()}
 async function pushTest(btn){try{const{data,error}=await SYNC.sb.rpc("dme_push_test");if(error||(data&&data.error))throw new Error(data&&data.error==="no_device"?"turn on notifications on this device first":(error&&error.message)||data.error);
   const r=await fetch(SUPA.url+"/functions/v1/dme-push",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});const j=await r.json().catch(()=>({}));
   toast(r.ok?(j.sent?"Test sent: it should arrive in a few seconds":"Queued; it will arrive within a minute"):"Test queued, but the sending function answered: "+(j.error||r.status))}catch(e){toast("Test failed: "+(e.message||e))}}
@@ -8461,15 +8465,15 @@ async function pushKindsSync(){if(pushSupport()!=="yes"||!SYNC||!SYNC.sb)return;
 
 /* ---------- Settings → Notifications ---------- */
 function notifPanel(){const can=k=>ntCan(k),K=NT_KINDS.filter(([k])=>can(k)),st=UI.pushSt;
- if(st==null&&typeof LIVE!=="undefined"&&LIVE)pushState().then(s=>{UI.pushSt=s;if(route.v==="settings")render()});
+ if(st==null&&typeof LIVE!=="undefined"&&LIVE&&!UI.pushChecking){UI.pushChecking=1;pushState().then(s=>{UI.pushSt=s}).catch(()=>{UI.pushSt="off"}).finally(()=>{UI.pushChecking=0;ntRefreshPanels()})}
  const S=st||(typeof LIVE==="undefined"||!LIVE?"proto":"...");
- const msg={proto:"Phone notifications work in the live app.",ios:"On iPhone: open the app in Safari, tap Share → Add to Home Screen, open it from there, then turn notifications on here.",no:"This browser cannot show notifications. Use Chrome on Android, or the app added to the Home Screen on iPhone.",
+ const msg={nosw:"The app's background helper is not running on this device. Close the app fully and open it again (or pull down to reload), then come back here.",proto:"Phone notifications work in the live app.",ios:"On iPhone: open the app in Safari, tap Share → Add to Home Screen, open it from there, then turn notifications on here.",no:"This browser cannot show notifications. Use Chrome on Android, or the app added to the Home Screen on iPhone.",
   notset:"Not set up yet. The Director turns them on once, with the steps below.",denied:"Notifications are blocked for this site. Allow them in the browser's site settings, then come back here.",off:"Off on this device.",on:"On for this device.","...":"Checking…"}[S]||"";
  return`<div class="panel" id="set-notif" style="display:grid;gap:12px"><h3 style="margin:0">What to notify me about</h3>
  <p class="subt" style="margin:0">Your own choice; it follows you to any phone or computer. "In the app" shows under the bell at the top; "On my phone" also sends a phone notification.</p>
- <div class="tblwrap"><table class="nt-tbl"><thead><tr><th>Notice</th><th>In the app</th><th>On my phone</th></tr></thead><tbody>${K.map(([k,l])=>`<tr><td>${esc(l)}</td><td><input type="checkbox" data-ntk="${k}" data-ntc="app" ${ntOn(k,"app")?"checked":""} aria-label="${esc(l)} in the app"></td><td><input type="checkbox" data-ntk="${k}" data-ntc="push" ${ntOn(k,"push")?"checked":""} aria-label="${esc(l)} on my phone"></td></tr>`).join("")}</tbody></table></div>
+ <div class="tblwrap"><table class="nt-tbl"><thead><tr><th>Notice</th><th>In the app</th><th>On phone</th></tr></thead><tbody>${K.map(([k,l])=>`<tr><td>${esc(l)}</td><td><input type="checkbox" data-ntk="${k}" data-ntc="app" ${ntOn(k,"app")?"checked":""} aria-label="${esc(l)} in the app"></td><td><input type="checkbox" data-ntk="${k}" data-ntc="push" ${ntOn(k,"push")?"checked":""} aria-label="${esc(l)} on my phone"></td></tr>`).join("")}</tbody></table></div>
  <div style="display:grid;gap:8px"><b>Phone notifications on this device</b><span class="${S==="on"?"d-ok":""}">${msg}</span>
-  <div class="actions" style="justify-content:flex-start">${S==="off"||S==="denied"?`<button class="btn primary" data-act="nt-on">Turn on for this device</button>`:""}${S==="on"?`<button class="btn" data-act="nt-test">Send me a test</button><button class="btn" data-act="nt-off">Turn off</button>`:""}</div></div></div>`}
+  <div class="actions" style="justify-content:flex-start">${S==="off"||S==="denied"||S==="nosw"?`<button class="btn primary" data-act="nt-on">Turn on for this device</button>`:""}${S==="on"?`<button class="btn" data-act="nt-test">Send me a test</button><button class="btn" data-act="nt-off">Turn off</button>`:""}</div></div></div>`}
 function pushSetupPanel(){if(!isAdmin())return"";const P=DB.settings.push||{},url=(typeof SUPA!=="undefined"&&SUPA&&SUPA.url)||"https://YOUR-PROJECT.supabase.co",K=UI.pushKeys;
  const cron=`create extension if not exists pg_cron;\ncreate extension if not exists pg_net;\nselect cron.unschedule('dme-push') where exists (select 1 from cron.job where jobname = 'dme-push');\nselect cron.schedule('dme-push', '* * * * *', $$ select net.http_post(url := '${url}/functions/v1/dme-push', headers := '{"Content-Type": "application/json"}'::jsonb, body := '{}'::jsonb) $$);`;
  UI.pushCron=cron;
@@ -8489,7 +8493,7 @@ function pushSetupPanel(){if(!isAdmin())return"";const P=DB.settings.push||{},ur
  </ol></div>`}
 async function pushMakeKeys(){if(P_KEYGEN)return;P_KEYGEN=1;try{const kp=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
   const pub=b64u(await crypto.subtle.exportKey("raw",kp.publicKey)),jwk=await crypto.subtle.exportKey("jwk",kp.privateKey);
-  DB.settings.push={pub,at:new Date().toISOString(),by:ME};UI.pushKeys={pub,priv:jwk.d};log("Phone notification keys made");persist();UI.pushSt=null;render()}catch(e){toast("Could not make the keys: "+(e.message||e))}finally{P_KEYGEN=0}}
+  DB.settings.push={pub,at:new Date().toISOString(),by:ME};UI.pushKeys={pub,priv:jwk.d};log("Phone notification keys made");persist();UI.pushSt=null;render();ntRefreshPanels()}catch(e){toast("Could not make the keys: "+(e.message||e))}finally{P_KEYGEN=0}}
 let P_KEYGEN=0;
 document.addEventListener("click",e=>{const b=e.target.closest('[data-act^="ps-"],[data-act="nt-on"],[data-act="nt-off"],[data-act="nt-test"]');if(!b||!DB)return;const a=b.dataset.act;
  if(a==="nt-on")return pushOn();if(a==="nt-off")return pushOff();if(a==="nt-test")return pushTest(b);
@@ -8500,6 +8504,7 @@ document.addEventListener("click",e=>{const b=e.target.closest('[data-act^="ps-"
   fetch(((typeof SUPA!=="undefined"&&SUPA&&SUPA.url)||"")+"/functions/v1/dme-push",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(async r=>{const j=await r.json().catch(()=>({}));if(o)o.textContent=r.ok?`Working (sent ${j.sent||0}, failed ${j.failed||0}).`:r.status===401?"It asks for a login: turn off \"Enforce JWT verification\" in the function's settings.":r.status===404?"Not found: deploy the function named dme-push.":"Answered: "+(j.error||j.message||r.status)}).catch(()=>{if(o)o.textContent="Could not reach it. Deploy the function named dme-push."})}});
 document.addEventListener("change",e=>{const c=e.target.closest("[data-ntk]");if(!c||!DB)return;const n={...ntRec()};n.kinds={...(n.kinds||{})};n.kinds[c.dataset.ntk]={...(n.kinds[c.dataset.ntk]||{}),[c.dataset.ntc]:c.checked};ntSave(n);if(c.dataset.ntc==="push")pushKindsSync();ntBell();toast("Saved")});
 
+function ntRefreshPanels(){document.querySelectorAll("#set-notif").forEach(el=>{const inSheet=!!el.closest(".sheet");let h=notifPanel();if(inSheet)h=h.replace('<div class="panel" id="set-notif"','<div id="set-notif"').replace('<h3 style="margin:0">What to notify me about</h3>',"");const t=document.createElement("div");t.innerHTML=h;el.replaceWith(t.firstElementChild)})}
 /* everyone's own choices, from the bell (not everyone can open Settings) */
 function ntSheet(){openSheet("Notification settings",notifPanel().replace('<div class="panel" id="set-notif"','<div id="set-notif"').replace('<h3 style="margin:0">What to notify me about</h3>',""),()=>true,"Done")}
 /* re-draw the open sheet when the device state is known */
@@ -8516,7 +8521,7 @@ if(!document.getElementById("nt-css"))document.head.insertAdjacentHTML("beforeen
 .nt-list{overflow:auto}.nt-item{all:unset;box-sizing:border-box;width:100%;display:flex;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}.nt-item:hover{background:var(--sunk)}.nt-item:focus-visible{outline:2px solid var(--brand)}
 .nt-item.unread{background:var(--brand-soft)}.nt-ic{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--sunk);color:var(--brand)}
 .nt-tx{display:grid;gap:1px;min-width:0}.nt-tx span{color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}.nt-tx i{font-style:normal;color:var(--muted);font-size:12px}
-.nt-tbl td:not(:first-child),.nt-tbl th:not(:first-child){text-align:center;width:110px}.nt-steps{margin:0;padding-left:20px;display:grid;gap:12px}
+.nt-tbl td:not(:first-child),.nt-tbl th:not(:first-child){text-align:center;width:90px;white-space:normal}@media(max-width:640px){.nt-tbl th:not(:first-child),.nt-tbl td:not(:first-child){width:62px;padding-inline:4px}.nt-tbl th{font-size:11.5px}}.nt-steps{margin:0;padding-left:20px;display:grid;gap:12px}
 @media(max-width:640px){.ntpanel{right:8px;left:8px;width:auto}}
 </style>`);
 
