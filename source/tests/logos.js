@@ -14,7 +14,9 @@ const em=await d.evaluate(async()=>{const im=new Image();im.src=DMET_EMBLEM;awai
  const {data:D,width:W,height:H}=x.getImageData(0,0,c.width,c.height);const A=(i,j)=>i<0||j<0||i>=W||j>=H?0:D[(j*W+i)*4+3];let e=0,w=0;
  for(let j=0;j<H;j++)for(let i=0;i<W;i++){const k=(j*W+i)*4;if(D[k+3]<=64)continue;let near=false;for(let dj=-2;dj<=2&&!near;dj++)for(let di=-2;di<=2;di++)if(A(i+di,j+dj)<20){near=true;break}
   if(!near)continue;e++;const mn=Math.min(D[k],D[k+1],D[k+2]),mx=Math.max(D[k],D[k+1],D[k+2]);if(mn>170&&mx-mn<50)w++}
- return{W,e,w,r:w/e}});
+ let wp=0;for(let j=Math.floor(H*.3);j<H;j++)for(let i=0;i<W;i++){const k=(j*W+i)*4;if(D[k+3]>200&&Math.min(D[k],D[k+1],D[k+2])>215&&D[k]-D[k+2]<30)wp++}
+ return{W,e,w,r:w/e,wp}});
+expect(em.wp<150,'no white patches or white outlines around the snake (white pixels below the aorta: '+em.wp+')');
 expect(em.W>=336&&em.r<0.06,'emblem sharp enough for phones (width '+em.W+') with clean edges: '+(em.r*100).toFixed(1)+'% whitish edge pixels');
 const r=await d.evaluate(async()=>{await bioLoadPdf();const out={};const{jsPDF}=window.jspdf;
  /* count the pictures each document adds */

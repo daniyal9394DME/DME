@@ -21,5 +21,3 @@ r=np.array(im.resize((W,H),Image.LANCZOS)).astype(np.float64)
 A=r[...,3:4];c=np.where(A>0,r[...,:3]/np.maximum(A/255,1e-6),0)
 res=np.dstack([np.clip(c,0,255),np.clip(A,0,255)]).round().astype(np.uint8)
 Image.fromarray(res,'RGBA').save(out,optimize=True)
-# full-size preview pieces
-big=np.dstack([rgb2,a2*255]).round().astype(np.uint8);Image.fromarray(big,'RGBA').save(out.replace('.png','-big.png'))
