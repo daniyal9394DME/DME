@@ -1,0 +1,38 @@
+// DME&T Office: sends phone notifications (web push).
+// Supabase runs this every minute (see Settings → Notifications in the app). Each run asks the database what is
+// new for each device (dme_push_pending, from sql/10_push.sql), sends it, and records what was sent (dme_push_done).
+// Secrets (Supabase → Edge Functions → Secrets): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.
+// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase. Calling it only sends what is due; it takes no input.
+import webpush from "npm:web-push@3.6.7";
+
+export async function run(env: Record<string, string | undefined>, push = webpush, f = fetch) {
+  const url = env.SUPABASE_URL, key = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return { error: "SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY missing" };
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return { error: "Add the VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY secrets" };
+  push.setVapidDetails(env.VAPID_SUBJECT || "mailto:dme@ric.example", env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY);
+  const rpc = (name: string, body: unknown) => f(`${url}/rest/v1/rpc/${name}`, {
+    method: "POST", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const r = await rpc("dme_push_pending", {});
+  if (!r.ok) return { error: `dme_push_pending: ${r.status} ${await r.text()}` };
+  const list = await r.json() as { endpoint: string; sub: unknown; nid: string; title: string; body: string; url: string }[];
+  const done: { endpoint: string; nid: string; ok: boolean; gone?: boolean }[] = [];
+  for (const n of list) {
+    try {
+      await push.sendNotification(n.sub as never, JSON.stringify({ title: n.title, body: n.body || "", url: n.url || "./", tag: n.nid }), { TTL: 86400, urgency: "normal" });
+      done.push({ endpoint: n.endpoint, nid: n.nid, ok: true });
+    } catch (e) {
+      const code = (e as { statusCode?: number }).statusCode;
+      done.push({ endpoint: n.endpoint, nid: n.nid, ok: false, gone: code === 404 || code === 410 });
+    }
+  }
+  if (done.length) await rpc("dme_push_done", { p: done });
+  return { sent: done.filter((d) => d.ok).length, failed: done.filter((d) => !d.ok).length };
+}
+
+// @ts-ignore Deno is there when Supabase runs it
+if (typeof Deno !== "undefined") Deno.serve(async () => {
+  // @ts-ignore
+  const out = await run(Deno.env.toObject());
+  return new Response(JSON.stringify(out), { status: "error" in out ? 500 : 200, headers: { "Content-Type": "application/json" } });
+});
