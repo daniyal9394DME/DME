@@ -2,16 +2,21 @@
 // Supabase runs this every minute (see Settings → Notifications in the app). Each run asks the database what is
 // new for each device (dme_push_pending, from sql/10_push.sql), sends it, and records what was sent (dme_push_done).
 // Secrets (Supabase → Edge Functions → Secrets): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.
-// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase. Calling it only sends what is due; it takes no input.
+// SUPABASE_URL and the project's secret key (SUPABASE_SECRET_KEYS, or the older SUPABASE_SERVICE_ROLE_KEY) are provided by Supabase. Calling it only sends what is due; it takes no input.
 import webpush from "npm:web-push@3.6.7";
 
 export async function run(env: Record<string, string | undefined>, push = webpush, f = fetch) {
-  const url = env.SUPABASE_URL, key = env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return { error: "SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY missing" };
+  // the newer secret keys (sb_secret_...) first; the older service-role key if that is all there is
+  let key = "";
+  try { const k = JSON.parse(env.SUPABASE_SECRET_KEYS || "{}"); key = k.default || Object.values(k)[0] as string || ""; } catch { key = ""; }
+  if (!key) key = env.SUPABASE_SERVICE_ROLE_KEY || "";
+  const url = env.SUPABASE_URL;
+  if (!url || !key) return { error: "SUPABASE_URL or the project's secret key is missing" };
   if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return { error: "Add the VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY secrets" };
   push.setVapidDetails(env.VAPID_SUBJECT || "mailto:dme@ric.example", env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY);
   const rpc = (name: string, body: unknown) => f(`${url}/rest/v1/rpc/${name}`, {
-    method: "POST", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(body),
+    // a newer secret key goes in "apikey" only; the older key is a token and also goes in Authorization
+    method: "POST", headers: { apikey: key, ...(key.startsWith("eyJ") ? { Authorization: `Bearer ${key}` } : {}), "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
   const r = await rpc("dme_push_pending", {});
   if (!r.ok) return { error: `dme_push_pending: ${r.status} ${await r.text()}` };

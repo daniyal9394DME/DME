@@ -40,6 +40,12 @@ const webpush=require(path.join(__dirname,'node_modules','web-push'));
  expect(sql(`select count(*) from dme_push_sent where nid='obs_new:VP1'`)==='1','recorded as sent');
  expect(sql(`select string_agg(endpoint,',') from dme_push_subs`)===`https://127.0.0.1:${port}/ok`,'the dead device is removed, the working one kept');
  const r2=await mod.run(env,webpush);expect(r2.sent===0&&r2.failed===0,'nothing is sent twice');
+ // the project's newer secret key (sb_secret_...) is used when there, sent as apikey only
+ const seen=[];const f=(u,o)=>{seen.push(o.headers);return Promise.resolve(new Response('[]',{status:200}))};
+ await mod.run({...env,SUPABASE_SERVICE_ROLE_KEY:'eyJold',SUPABASE_SECRET_KEYS:'{"default":"sb_secret_new"}'},webpush,f);
+ expect(seen[0].apikey==='sb_secret_new'&&!seen[0].Authorization,'uses the newer secret key, in apikey only');
+ seen.length=0;await mod.run({...env,SUPABASE_SERVICE_ROLE_KEY:'eyJold',SUPABASE_SECRET_KEYS:undefined},webpush,f);
+ expect(seen[0].apikey==='eyJold'&&seen[0].Authorization==='Bearer eyJold','falls back to the older key, as a token');
  // browsers (the app's Check and Test buttons) can read its answer
  const pre=await mod.handle(new Request('https://x/functions/v1/dme-push',{method:'OPTIONS'}),env,webpush);
  expect(pre.status===200&&pre.headers.get('access-control-allow-origin')==='*'&&/content-type/.test(pre.headers.get('access-control-allow-headers')||''),'answers the browser\'s permission check (CORS)');
