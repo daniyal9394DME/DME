@@ -30,9 +30,17 @@ export async function run(env: Record<string, string | undefined>, push = webpus
   return { sent: done.filter((d) => d.ok).length, failed: done.filter((d) => !d.ok).length };
 }
 
+// The app's "Check the function" and "Send me a test" buttons call it from the browser, which needs these headers.
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+};
+export async function handle(req: Request, env: Record<string, string | undefined>, push = webpush, f = fetch) {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  const out = await run(env, push, f);
+  return new Response(JSON.stringify(out), { status: "error" in out ? 500 : 200, headers: { ...CORS, "Content-Type": "application/json" } });
+}
+
 // @ts-ignore Deno is there when Supabase runs it
-if (typeof Deno !== "undefined") Deno.serve(async () => {
-  // @ts-ignore
-  const out = await run(Deno.env.toObject());
-  return new Response(JSON.stringify(out), { status: "error" in out ? 500 : 200, headers: { "Content-Type": "application/json" } });
-});
+if (typeof Deno !== "undefined") Deno.serve((req: Request) => handle(req, Deno.env.toObject()));

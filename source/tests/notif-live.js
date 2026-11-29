@@ -25,5 +25,14 @@ const {chromium}=require('playwright');
   expect(!/Checking/.test(t)&&/Off on this device/.test(t)&&!!(await d.$('.sheet [data-act="nt-on"]')),`${host}: the panel shows the device's state and "Turn on" (not stuck on Checking)`);
   expect(await d.evaluate(async()=>!!(await navigator.serviceWorker.getRegistration())),`${host}: the background helper is running`);
   expect(await d.evaluate(()=>{const s=document.querySelector('.sheet');return s.scrollWidth<=s.clientWidth+1}),`${host}: the panel fits a phone`);
+  if(host==='localhost'){/* the Director's "Check the function": older code without CORS headers, then the new code */
+   await d.evaluate(()=>{closeSheet();document.getElementById('main').innerHTML=pushSetupPanel()});await d.waitForTimeout(200);
+   /* two real servers on another address, so the browser applies its cross-site rules: one like the older code (no CORS), one like the new */
+   const mk=cors=>http.createServer((q,s)=>{if(cors){s.setHeader('access-control-allow-origin','*');s.setHeader('access-control-allow-headers','authorization, x-client-info, apikey, content-type')}if(q.method==='OPTIONS'){s.statusCode=cors?200:404;return s.end()}s.setHeader('content-type','application/json');s.end('{"sent":0,"failed":0}')});
+   const oldF=mk(false),newF=mk(true);await new Promise(r=>oldF.listen(0,'127.0.0.1',r));await new Promise(r=>newF.listen(0,'127.0.0.1',r));
+   await d.evaluate(u=>{SUPA.url=u},`http://127.0.0.1:${oldF.address().port}`);
+   await d.click('[data-act="ps-check"]');await d.waitForTimeout(1200);const oc=await d.textContent('#ps-check-out');expect(/older code/.test(oc),'Check the function: older code is named, not "could not reach": '+oc.slice(0,60));
+   await d.evaluate(u=>{SUPA.url=u},`http://127.0.0.1:${newF.address().port}`);
+   await d.click('[data-act="ps-check"]');await d.waitForTimeout(1200);expect(/Working/.test(await d.textContent('#ps-check-out')),'Check the function: the new code says Working');oldF.close();newF.close()}
   await ctx.close()}
  await b.close();srv.close()})();
