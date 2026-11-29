@@ -12,7 +12,7 @@ const vis=async()=>d.$$eval('main .st-grp:not([hidden]) > .panel:not([hidden])',
 await d.goto(U);await d.waitForTimeout(800);await d.evaluate(()=>{try{localStorage.removeItem('dme-set-tab')}catch(e){}});
 await d.goto(U+'#settings');await d.waitForTimeout(500);
 const tabs=await d.$$eval('main .st-tab',a=>a.map(x=>x.textContent));
-expect(tabs.slice(0,7).join('|')==='Alerts and reminders|Specialties and programmes|Trainees|Forms and links|Team and logins|Data and backup|My device','groups: '+tabs.join('|'));
+expect(tabs.slice(0,8).join('|')==='Alerts and reminders|Specialties and programmes|Trainees|Forms and links|Team and logins|Data and backup|Notifications|My device','groups: '+tabs.join('|'));
 const all=await d.$$eval('main .st-grp .panel[id]',a=>a.map(x=>x.id));
 for(const id of ['set-backup','set-thr','set-more','set-spec','set-sites','set-rotoff','set-lt','set-exit','set-import','set-upd','set-bin','set-units','set-staff','set-forms','set-device'])expect(all.includes(id),'section kept: '+id);
 expect((await vis()).join()==='set-thr,set-more','first group shows only the alerts');
