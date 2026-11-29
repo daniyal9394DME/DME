@@ -9,6 +9,13 @@ for(const[k,v] of Object.entries(R))await ctx.route('**/'+k,r=>r.fulfill({path:N
 await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:'',contentType:'text/css'}));
 const d=await ctx.newPage();d.on('pageerror',e=>console.log('ERR',e.message,(e.stack||'').slice(0,300)));
 await d.goto(U);await d.waitForTimeout(800);
+// the emblem has clean edges on dark backgrounds: almost no whitish pixels left along its outline (the white-background rim was trimmed)
+const em=await d.evaluate(async()=>{const im=new Image();im.src=DMET_EMBLEM;await im.decode();const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');x.drawImage(im,0,0);
+ const {data:D,width:W,height:H}=x.getImageData(0,0,c.width,c.height);const A=(i,j)=>i<0||j<0||i>=W||j>=H?0:D[(j*W+i)*4+3];let e=0,w=0;
+ for(let j=0;j<H;j++)for(let i=0;i<W;i++){const k=(j*W+i)*4;if(D[k+3]<=64)continue;let near=false;for(let dj=-2;dj<=2&&!near;dj++)for(let di=-2;di<=2;di++)if(A(i+di,j+dj)<20){near=true;break}
+  if(!near)continue;e++;const mn=Math.min(D[k],D[k+1],D[k+2]),mx=Math.max(D[k],D[k+1],D[k+2]);if(mn>170&&mx-mn<50)w++}
+ return{W,e,w,r:w/e}});
+expect(em.W>=336&&em.r<0.06,'emblem sharp enough for phones (width '+em.W+') with clean edges: '+(em.r*100).toFixed(1)+'% whitish edge pixels');
 const r=await d.evaluate(async()=>{await bioLoadPdf();const out={};const{jsPDF}=window.jspdf;
  /* count the pictures each document adds */
  const count=fn=>{let n=0;const o=jsPDF.API.addImage;jsPDF.API.addImage=function(){n++;return o.apply(this,arguments)};const s=jsPDF.API.save;jsPDF.API.save=function(){};return Promise.resolve(fn()).then(()=>{jsPDF.API.addImage=o;jsPDF.API.save=s;return n})};
