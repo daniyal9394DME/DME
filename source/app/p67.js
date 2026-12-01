@@ -94,7 +94,7 @@ function usagePanel(){const U=UI.usage||(typeof LIVE==="undefined"||!LIVE?{local
 {const _e=extraAttn;extraAttn=function(){const o=_e();const U=UI.usage;if(U&&!U.err&&!U.local){const pd=(U.db_bytes||0)/(stN("lim_db_mb")*1048576),pf=(U.files_bytes||0)/(stN("lim_files_mb")*1048576);
   if(pd>=.8||pf>=.8)o.unshift([Math.round(Math.max(pd,pf)*100),"bad",`% of the free storage used`,pd>=pf?"Database":"Uploaded files","settings"])}
  const n=errList().filter(r=>!r.fixed).length;if(n&&typeof isAdmin==="function"&&isAdmin())o.push([n,"pause",`problem${n>1?"s":""} recorded in the app`,"Settings → Data and backup → Problems","settings"]);return o}}
-setTimeout(()=>{try{if(typeof LIVE!=="undefined"&&LIVE&&typeof isAdmin==="function")setTimeout(function w(){if(DB&&DB.pgts){if(isAdmin())usageFetch(false)}else setTimeout(w,3000)},4000)}catch(e){}},0);
+setTimeout(()=>{try{if(typeof LIVE!=="undefined"&&LIVE&&typeof isAdmin==="function")setTimeout(function w(){if(document.body.classList.contains("public"))return;if(DB&&DB.pgts){try{if(isAdmin())usageFetch(false)}catch(e){}}else setTimeout(w,3000)},4000)}catch(e){}},0);
 
 /* Settings: the three panels in "Data and backup" */
 {const g=ST_GROUPS.find(x=>x[0]==="data");if(g){["set-health","set-problems","set-usage"].forEach(id=>{if(!g[3].includes(id))g[3].push(id)})}}

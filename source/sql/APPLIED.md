@@ -14,5 +14,6 @@ Never run `00_reset.sql` or `02_pilot_setup.sql` on the live database: they are 
 | 08_ws_reg_close.sql | Workshop registration: closing date, and the form closes when all seats are taken (unless a waiting list is chosen) | No |
 | 09_usage.sql | Storage usage in Settings (database and uploaded files, against the free-plan limits); sizes only | No |
 | 10_push.sql | Phone notifications: devices, what was sent, test messages; what is new for each person | Yes (Nov 2026; phone test worked) |
+| 11_forms_update.sql | Rotation form: movement order optional. Workshop form: PGTs at RIC must pick their name from the list. Repeats 05 and 08, so it can be run on its own | No |
 
 When you add a script, add a row here and set it to "No" until the Director confirms he has run it.
