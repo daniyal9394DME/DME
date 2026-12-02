@@ -34,7 +34,7 @@ await d.evaluate(()=>{DB.visitors.push({id:'VN2',kind:'obs',name:'Second Observe
 expect(await cnt()===1,'a newer application shows as new');
 // choices per person
 await d.goto(U+'#settings');await d.waitForTimeout(300);await d.click('main .st-tab[data-sttab="notif"]');await d.waitForTimeout(150);
-const kinds=await d.$$eval('#set-notif [data-ntc="app"]',a=>a.map(x=>x.dataset.ntk));expect(kinds.includes('problem')&&kinds.includes('obs_new')&&kinds.length===9,'Director sees all 9 kinds');
+const kinds=await d.$$eval('#set-notif [data-ntc="app"]',a=>a.map(x=>x.dataset.ntk));expect(kinds.includes('problem')&&kinds.includes('obs_new')&&kinds.length===10&&kinds.includes('rot_mo'),'Director sees all 10 kinds (with the movement order reminder)');
 await d.uncheck('#set-notif [data-ntk="obs_new"][data-ntc="app"]');await d.waitForTimeout(200);
 expect(await cnt()===0&&!(await d.evaluate(()=>ntList().some(x=>x.kind==='obs_new'))),'turning a kind off removes it from the bell');
 expect(await d.evaluate(()=>{const r=DB.uprefs.find(x=>x.who===dashWho());return r&&r.notif.kinds.obs_new.app===false}),'saved for this person');

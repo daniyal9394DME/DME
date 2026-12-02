@@ -172,7 +172,7 @@ function rotDashCard(){const cur=rotOnly().filter(v=>rotState(v)==="Current"),t=
 
 /* =====================================================================
    V21 · ONLINE REGISTRATION FOR ROTATING TRAINEES (?rot=1)
-   Movement order required, PMDC certificate optional
+   Movement order and PMDC certificate optional (the written order often comes later; the office uploads it then)
    ===================================================================== */
 const rotLink=()=>LIVE?pubBase()+"?rot=1":"https://dme.ric.example/rotation";
 let ROTPUB={sups:[]};
@@ -183,7 +183,7 @@ function rotPubRender(done){
  if(done)return pubShell(`<div class="panel fbform">${formHead(null,"Registration received","Rotating trainees · Department of Medical Education and Training")}
   <p>Thank you, Dr. ${esc(done.name)}. Your rotation in <b>${esc(done.unit)}</b> from ${fd(done.start)} to ${fd(done.end)} is now recorded with the DME&T office.</p>
   <div class="flag ok" style="display:grid;gap:4px"><span>Your attendance PIN</span><b style="font-size:32px;letter-spacing:.25em;font-family:var(--f-mono)">${esc(done.pin)}</b><span class="subt">Write it down. Mark your attendance every working day on the attendance computer in the Department of Medical Education and Training.</span></div>
-  <p class="subt">Bring your original movement order to the DME&T office on your first day.</p></div>`);
+  <p class="subt">${done.docs&&done.docs.movement?"Bring your original movement order to the DME&T office on your first day.":"<b>Movement order:</b> send a photo of it to the DME&T office, or bring it, as soon as you receive it."}</p></div>`);
  const C=ROTPUB.cfg||FORM_DEF.rot;
  if(!formIsOpen(C))return pubShell(`<div class="panel fbform">${formHead(null,"Rotation registration","Department of Medical Education and Training")}<p>Online registration for rotations is closed at the moment.</p>${C.msg?`<p style="white-space:pre-line">${esc(C.msg)}</p>`:""}${C.contact?`<p class="subt">Contact: ${esc(C.contact)}</p>`:""}</div>`);
  const f=(n,l,o={})=>`<label class="f"><span class="${o.opt?"":"req"}">${l}${o.h?` <span class="h">${o.h}</span>`:o.opt?` <span class="h">optional</span>`:""}</span><input name="${n}" ${o.type?`type="${o.type}"`:""} ${o.ph?`placeholder="${o.ph}"`:""} ${o.list?`list="${o.list}"`:""} ${o.mode?`inputmode="${o.mode}"`:""}></label>`;
@@ -201,7 +201,7 @@ function rotPubRender(done){
    <label class="f"><span>Supervisor at RIC <span class="h">if you know it</span></span><select name="supName">${opt(["",...ROTPUB.sups],"")}</select></label>
    ${f("letter","Movement order no. / date",{opt:1})}</fieldset>
   <fieldset class="pfsec"><legend>Documents</legend><p class="qd" style="margin:0">Photo or PDF, up to 5 MB each.</p>
-   <label class="f"><span class="req">Movement order</span><input type="file" name="movement" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
+   <label class="f"><span>Movement order <span class="h">optional now: if you do not have it yet, send or bring it to the DME&T office as soon as you receive it</span></span><input type="file" name="movement" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
    <label class="f"><span>PMDC certificate <span class="h">optional</span></span><input type="file" name="pmdcdoc" accept="image/jpeg,image/png,image/webp,application/pdf"></label></fieldset>
   <label class="check2"><input type="checkbox" id="rp-decl"> The information I have given is correct.</label>
   <div class="err" id="rperr" role="alert"></div><button class="btn primary" type="button" data-act="rp-submit" style="justify-self:start">Submit</button>${C.contact?`<p class="subt" style="margin:0">Questions? ${esc(C.contact)}</p>`:""}</form>`)}
@@ -216,7 +216,7 @@ document.addEventListener("click",async e=>{const lb=e.target.closest("[data-rpl
  if(!g("inst"))return bad("Enter your parent institute.");if(!g("program"))return bad("Choose your programme.");if(!g("spec"))return bad("Enter your specialty.");
  const unit=g("unit")==="Other"?g("unitOther"):g("unit");if(!unit)return bad("Choose the department or unit of your rotation.");
  if(!g("start")||!g("end"))return bad("Enter the rotation dates.");if(g("end")<g("start"))return bad("The end date is before the start date.");
- const mv=fm.movement.files[0],pd=fm.pmdcdoc.files[0];if(!mv)return bad("Attach your movement order.");
+ const mv=fm.movement.files[0],pd=fm.pmdcdoc.files[0];
  for(const x of [mv,pd].filter(Boolean)){if(x.size>5*1024*1024)return bad(`${x.name} is larger than 5 MB.`);if(!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(x.type))return bad(`${x.name}: use a photo (JPG, PNG) or a PDF.`)}
  if(!document.getElementById("rp-decl").checked)return bad("Tick the declaration to submit.");
  er.textContent="";b.disabled=true;b.textContent="Uploading…";const folder=`rotating/${Date.now()}-${Math.random().toString(36).slice(2,8)}`,docs={};
