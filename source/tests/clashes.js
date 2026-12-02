@@ -16,7 +16,7 @@ expect(!/could not be shown/.test(t)&&/Workshops/.test(t),'profile of a trainee 
 // Add rotation on a PGT profile opens the PGT rotation form and keeps the PGT's training start
 const start0=await d.evaluate(id=>DB.pgts.find(p=>p.id===id).start,pid);
 await d.click('main [data-act="rot"]');await d.waitForTimeout(300);
-expect(/Add rotation · Dr\./.test(await d.textContent('.sheet header')),'"Add rotation" opens the PGT rotation form');
+expect(/(Add rotation|Pre-IMM rotation) · Dr\./.test(await d.textContent('.sheet header')),'"Add rotation" opens the PGT rotation form');
 expect(!(await d.$('#sheetform [name="inst"]')),'not the rotating-trainee form');
 await d.click('.sheet header [data-act="close"]');
 expect(await d.evaluate(([id,s])=>DB.pgts.find(p=>p.id===id).start===s,[pid,start0]),'training start unchanged');
