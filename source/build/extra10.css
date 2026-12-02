@@ -294,3 +294,15 @@ details.rowmenu>summary{list-style:none;cursor:pointer}details.rowmenu>summary::
 .avatar{position:relative;overflow:hidden}.avatar .avatar-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .kio-ph{width:110px;height:110px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 10px;border:3px solid var(--line)}
 .kio-names button.kio-closed{opacity:.55}
+/* boxes laid out as a single column grid: a wide table inside scrolls in its own box instead of stretching
+   the box (and, on a phone, the whole page) to the table's width (Dec 2026) */
+.panel[style*="display:grid"],.panel[style*="display: grid"]{grid-template-columns:minmax(0,1fr)}
+.panel>details,.panel>.tblwrap,details.exres{min-width:0}
+/* "← Back to <long task title>" stays on one line, shortened with "…", instead of widening the page */
+a.btn[data-back]{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+/* on a phone, a heading's buttons and drop-downs may go onto a second line */
+@media(max-width:640px){.head>.actions[style*="nowrap"]{flex-wrap:wrap!important}.head>.actions select{max-width:100%}}
+/* the page column never grows wider than the screen because of something inside it */
+main,main.wrap{grid-template-columns:minmax(0,1fr)}
+/* exam marks on a phone: tighter, so less sideways scrolling to reach the marks box */
+@media(max-width:640px){details.exres table th,details.exres table td{padding:6px 6px}details.exres input[type=number]{width:64px!important}}

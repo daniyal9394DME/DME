@@ -741,6 +741,18 @@ details.rowmenu>summary{list-style:none;cursor:pointer}details.rowmenu>summary::
 .avatar{position:relative;overflow:hidden}.avatar .avatar-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .kio-ph{width:110px;height:110px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 10px;border:3px solid var(--line)}
 .kio-names button.kio-closed{opacity:.55}
+/* boxes laid out as a single column grid: a wide table inside scrolls in its own box instead of stretching
+   the box (and, on a phone, the whole page) to the table's width (Dec 2026) */
+.panel[style*="display:grid"],.panel[style*="display: grid"]{grid-template-columns:minmax(0,1fr)}
+.panel>details,.panel>.tblwrap,details.exres{min-width:0}
+/* "← Back to <long task title>" stays on one line, shortened with "…", instead of widening the page */
+a.btn[data-back]{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+/* on a phone, a heading's buttons and drop-downs may go onto a second line */
+@media(max-width:640px){.head>.actions[style*="nowrap"]{flex-wrap:wrap!important}.head>.actions select{max-width:100%}}
+/* the page column never grows wider than the screen because of something inside it */
+main,main.wrap{grid-template-columns:minmax(0,1fr)}
+/* exam marks on a phone: tighter, so less sideways scrolling to reach the marks box */
+@media(max-width:640px){details.exres table th,details.exres table td{padding:6px 6px}details.exres input[type=number]{width:64px!important}}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:sl .18s ease-out}@keyframes sl{from{transform:translateX(24px)}to{transform:none}}}
 </style>
 
@@ -7548,7 +7560,7 @@ setInterval(dayCheck,60000);document.addEventListener("visibilitychange",()=>{if
 {const _c=closeSheet;closeSheet=function(){_c();if(UI.dayStale){UI.dayStale=0;setTimeout(render,0)}}}
 
 /* 3 · new version available */
-const APP_BUILD="bba8d754bb83";
+const APP_BUILD="1bbcb213c54e";
 let VER={seen:0,shown:0};
 function verCheck(force){if(typeof LIVE==="undefined"||!LIVE||APP_BUILD.indexOf("_")===0||VER.shown)return;const t=Date.now();if(!force&&t-VER.seen<10*60000)return;VER.seen=t;
  fetch("index.html?vc="+t,{cache:"no-store"}).then(r=>r.ok?r.text():"").then(h=>{const m=h.match(/const APP_BUILD="([0-9a-f]{8,})"/);if(m&&m[1]!==APP_BUILD)verNew()}).catch(()=>{})}
