@@ -17,13 +17,13 @@ const all=await d.$$eval('main .st-grp .panel[id]',a=>a.map(x=>x.id));
 for(const id of ['set-backup','set-thr','set-more','set-spec','set-sites','set-rotoff','set-lt','set-exit','set-import','set-upd','set-bin','set-units','set-staff','set-forms','set-device'])expect(all.includes(id),'section kept: '+id);
 expect((await vis()).join()==='set-thr,set-more','first group shows only the alerts');
 await d.click('main .st-tab[data-sttab="trainees"]');await d.waitForTimeout(150);
-expect((await vis()).join()==='set-sites,set-rotoff,set-lt,set-exit,set-units','Trainees group: '+(await vis()).join());
+expect((await vis()).join()==='set-sites,set-rotoff,set-rotatt,set-lt,set-exit,set-units','Trainees group: '+(await vis()).join());
 await d.reload();await d.waitForTimeout(600);expect(await d.$eval('main .st-tab[aria-pressed="true"]',e=>e.dataset.sttab)==='trainees','remembers the last group');
 // search across groups
 await d.fill('#st-q','backup');await d.waitForTimeout(150);const f=await vis();
 expect(f.includes('set-backup')&&f.includes('set-more')&&!f.includes('set-sites'),'search finds backup in two groups: '+f.join());
 await d.fill('#st-q','zzqq');await d.waitForTimeout(100);expect(await d.isVisible('#st-none'),'no match message');
-await d.fill('#st-q','');await d.waitForTimeout(100);expect((await vis()).join()==='set-sites,set-rotoff,set-lt,set-exit,set-units','clearing the search returns to the group');
+await d.fill('#st-q','');await d.waitForTimeout(100);expect((await vis()).join()==='set-sites,set-rotoff,set-rotatt,set-lt,set-exit,set-units','clearing the search returns to the group');
 // new numbers work and are saved
 await d.click('main .st-tab[data-sttab="alerts"]');await d.waitForTimeout(100);
 expect(await d.$eval('[data-setting="ac_soon"]',e=>e.value)==='180'&&await d.$eval('[data-setting="obs_wait"]',e=>e.value)==='14','defaults shown');
