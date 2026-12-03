@@ -1,0 +1,85 @@
+const path=require('path'),fs=require('fs'),os=require('os'),http=require('http'),{execFileSync,spawn}=require('child_process');
+/* Fingerprint attendance, database and bridge (sql/12_biometric.sql, hosting/dme-bridge.py).
+   The real bridge program runs against a stand-in ZKTeco machine (a fake "zk" package) and sends to a stand-in app
+   server that runs the real database functions in a local Postgres (PGURL, as public-form.js). Checks: only a valid
+   bridge key is accepted, punches are saved once (repeat sends add nothing), names on the machine are kept, the
+   machine clock is put right, staff can read punches and upload a machine file, others cannot, Admins make and
+   switch off keys. Skipped when PGURL is not set. */
+const expect=(ok,what)=>console.log(ok?'ok:':'ERR expected:',what);
+const PG=process.env.PGURL;if(!PG){console.log('skipped: set PGURL to a test database loaded with 02_pilot_setup.sql');process.exit(0)}
+const sql=(q,p)=>execFileSync('psql',[PG,'-q','-t','-A','-v','ON_ERROR_STOP=1','-v','p='+(p||''),'-f','-'],{encoding:'utf8',input:q+';'}).trim();
+const py=['python3','python'].find(c=>{try{execFileSync(c,['--version']);return true}catch(e){return false}});if(!py){console.log('skipped: no python');process.exit(0)}
+(async()=>{
+ const admin='22222222-2222-2222-2222-222222222222',ed='33333333-3333-3333-3333-333333333333';
+ sql(`insert into dme_staff(email,name,role,active,uid) values('bio-admin@example.org','Test Admin','Admin',true,'${admin}'),('bio-ed@example.org','Test Editor','Editor',true,'${ed}'),('bio-view@example.org','Test Viewer','Viewer',true,'44444444-4444-4444-4444-444444444444') on conflict(email) do update set active=true,uid=excluded.uid,role=excluded.role`);
+ const as=(e,u)=>`set request.jwt.claims='{"email":"${e}"}';set request.jwt.claim.sub='${u}';`;
+ sql("delete from dme_bio_punch where sn like 'TEST%' or sn='usb';delete from dme_bio_user where sn like 'TEST%';delete from dme_bio_key where label like 'Test%'");
+ // keys
+ expect(JSON.parse(sql(as('bio-ed@example.org',ed)+"select dme_bio_key_new('Test PC')")).error==='not_admin','only an Admin makes a bridge key');
+ const k=JSON.parse(sql(as('bio-admin@example.org',admin)+"select dme_bio_key_new('Test PC')"));expect(k.ok&&/^[0-9a-f]{64}$/.test(k.key),'Admin makes a bridge key (64 characters, shown once)');
+ expect(!sql(`select count(*) from dme_bio_key where hash='${k.key}'`).startsWith('1')&&sql(`select count(*) from dme_bio_key where hash=dme_bio_hash('${k.key}')`)==='1','only a hash of the key is kept');
+ // the stand-in app server: the bridge's calls go to the real functions
+ const calls=[];const srv=http.createServer((req,res)=>{let b='';req.on('data',c=>b+=c);req.on('end',()=>{calls.push({url:req.url,h:req.headers,body:b});
+  if(req.url!=='/rest/v1/rpc/dme_bio_push'){res.writeHead(404);return res.end('{}')}const q=JSON.parse(b);
+  const out=sql(`select dme_bio_push(:'p'::jsonb->>'p_key',:'p'::jsonb->>'p_sn',:'p'::jsonb->'p_rows',:'p'::jsonb->'p_users',:'p'::jsonb->'p_info')`,JSON.stringify(q));res.writeHead(200,{'content-type':'application/json'});res.end(out)})});
+ await new Promise(r=>srv.listen(0,'127.0.0.1',r));const port=srv.address().port;
+ // a folder with the bridge, its settings, and a stand-in machine
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dme-bridge-'));fs.copyFileSync(path.join(__dirname,'..','hosting','dme-bridge.py'),path.join(dir,'dme-bridge.py'));
+ fs.mkdirSync(path.join(dir,'fake','zk'),{recursive:true});
+ fs.writeFileSync(path.join(dir,'fake','zk','__init__.py'),`import datetime, json, os
+F = os.environ["FAKE_MACHINE"]
+class _A:
+    def __init__(s, u, t, st, p): s.user_id, s.timestamp, s.status, s.punch = u, t, st, p
+class _U:
+    def __init__(s, u, n): s.user_id, s.name = u, n
+class _C:
+    def __init__(s): s.m = json.load(open(F))
+    def get_serialnumber(s): return s.m["sn"]
+    def get_attendance(s): return [_A(r[0], datetime.datetime.strptime(r[1], "%Y-%m-%d %H:%M:%S"), 1, 0) for r in s.m["punches"]]
+    def get_users(s): return [_U(u, n) for u, n in s.m["users"]]
+    def get_time(s): return datetime.datetime.now() + datetime.timedelta(seconds=s.m.get("drift", 0))
+    def set_time(s, t): s.m["clock_set"] = t.isoformat(); json.dump(s.m, open(F, "w"))
+    def disconnect(s): pass
+class ZK:
+    def __init__(s, ip, port=4370, timeout=60, password=0, force_udp=False, ommit_ping=False, **k):
+        if ip == "10.0.0.99": raise Exception("timed out")
+    def connect(s): return _C()
+`);
+ const mach=path.join(dir,'machine.json'),now=new Date(),d=n=>{const x=new Date(now);x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
+ fs.writeFileSync(mach,JSON.stringify({sn:'TEST-K50-001',drift:400,users:[['1','ZARA'],['2','ALI'],['77','VISITOR']],punches:[['1',d(-1)+' 08:02:10'],['1',d(-1)+' 15:31:00'],['2',d(-1)+' 08:40:00'],['77',d(-1)+' 09:00:00']]}));
+ const conf=o=>fs.writeFileSync(path.join(dir,'dme-bridge.json'),JSON.stringify({device_ip:'10.0.0.5',device_port:4370,device_password:0,app_url:`http://127.0.0.1:${port}`,app_key:'sb_publishable_test',bridge_key:k.key,every_minutes:5,sync_clock:true,label:'Test PC',...o}));
+ /* run the bridge without blocking, so the stand-in app server here can answer it */
+ const run=(...a)=>new Promise(res=>{const c=spawn(py,[path.join(dir,'dme-bridge.py'),...a],{env:{...process.env,PYTHONPATH:path.join(dir,'fake'),FAKE_MACHINE:mach}});let out='';c.stdout.on('data',x=>out+=x);c.stderr.on('data',x=>out+=x);
+  const t=setTimeout(()=>c.kill(),60000);c.on('close',()=>{clearTimeout(t);res({stdout:out})})});
+ const count=()=>+sql("select count(*) from dme_bio_punch where sn='TEST-K50-001'");
+ // not set up yet
+ let r=await run('--once');expect(/Not set up yet/.test(r.stdout),'not set up: says to run --setup');
+ conf({});r=await run('--test');expect(/4 punches stored, 3 people enrolled/.test(r.stdout)&&/everything is ready/.test(r.stdout),'--test: finds the machine and the app accepts the key: '+r.stdout.trim().split('\n').pop());
+ expect(count()===0,'--test sends no punches');
+ r=await run('--once');expect(/sent 4 punches \(4 new\)/.test(r.stdout),'--once: sends the punches: '+r.stdout.trim().split('\n').pop());
+ expect(count()===4,'punches saved in the database');
+ expect(sql("select name from dme_bio_user where sn='TEST-K50-001' and uid='1'")==='ZARA','names on the machine kept');
+ expect(!!JSON.parse(fs.readFileSync(mach)).clock_set,'machine clock 400 s out: put right');
+ const h=calls.filter(c=>c.url==='/rest/v1/rpc/dme_bio_push').pop().h;expect(h.apikey==='sb_publishable_test'&&!h.authorization,'sends the public key as apikey (newer keys: no token)');
+ // again: nothing new; then one new punch
+ r=await run('--once');expect(count()===4&&/\(0 new\)|no new punches/.test(r.stdout),'running again adds nothing twice: '+r.stdout.trim().split('\n').pop());
+ const m=JSON.parse(fs.readFileSync(mach));m.punches.push(['2',d(0)+' 08:05:00']);fs.writeFileSync(mach,JSON.stringify(m));
+ r=await run('--once');expect(count()===5,'a new punch is sent next time');
+ const st=JSON.parse(sql("select last_info from dme_bio_key where label='Test PC' and not revoked order by id desc limit 1"));expect(st&&st.stored===5&&st.pc==='Test PC','the app knows the last send (machine stored 5)');
+ // problems are reported plainly
+ conf({device_ip:'10.0.0.99'});r=await run('--once');expect(/could not connect to the machine at 10\.0\.0\.99/.test(r.stdout),'machine off: says so plainly');
+ conf({bridge_key:'0'.repeat(64)});r=await run('--once');expect(/did not accept the bridge key/.test(r.stdout)&&count()===5,'wrong key: refused, nothing saved');
+ conf({app_url:'http://127.0.0.1:9'});r=await run('--once');expect(/could not reach the app/.test(r.stdout),'no internet: says so plainly');
+ // staff reading, USB upload
+ const g=JSON.parse(sql(as('bio-ed@example.org',ed)+`select dme_bio_get('${d(-1)}','${d(0)}')`));expect(g.rows.filter(x=>x.sn==='TEST-K50-001').length===5&&g.users.some(u=>u.n==='ZARA'),'staff read the punches and names');
+ expect(JSON.parse(sql(`select dme_bio_get('${d(-1)}','${d(0)}')`)).error==='not_staff','not shown to anyone who is not staff');
+ const up=JSON.parse(sql(as('bio-ed@example.org',ed)+`select dme_bio_import('usb',:'p'::jsonb)`,JSON.stringify([{u:'3',t:d(-1)+' 08:15:00'},{u:'3',t:d(-1)+' 08:15:00'},{u:'bad id!',t:d(-1)+' 08:15:00'},{u:'4',t:'not a date'}])));
+ expect(up.ok&&up.added===1,'USB file: good punches saved once, bad lines skipped');
+ expect(JSON.parse(sql(as('bio-view@example.org','44444444-4444-4444-4444-444444444444')+`select dme_bio_import('usb','[]'::jsonb)`)).error==='not_staff','viewers cannot upload');
+ const s=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_status()'));expect(s.keys.some(x=>x.label==='Test PC'&&x.seen)&&s.total>=6,'status: when the computer last sent');
+ // switch the key off
+ expect(JSON.parse(sql(as('bio-admin@example.org',admin)+`select dme_bio_key_off(${k.id})`)).ok,'Admin switches the key off');
+ conf({});r=await run('--once');expect(/did not accept the bridge key/.test(r.stdout),'a switched-off key is refused');
+ expect(JSON.parse(sql(`select dme_bio_push('x','y','[]'::jsonb)`)).error==='bad_key','anyone without a key is refused');
+ sql("delete from dme_bio_punch where sn like 'TEST%' or sn='usb';delete from dme_bio_user where sn like 'TEST%';delete from dme_bio_key where label like 'Test%';delete from dme_staff where email like 'bio-%@example.org'");
+ srv.close();fs.rmSync(dir,{recursive:true,force:true})})();
