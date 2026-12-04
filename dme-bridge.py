@@ -6,6 +6,9 @@ to the DME&T Office app every few minutes. Runs on one office computer that is a
 and on the same network as the machine.
 
 Fingerprints stay on the machine. Only "machine number + date and time" is sent.
+It also puts each PGT's machine number and name (with a short specialty tag) on the machine,
+so staff only have to register the fingerprints there. It never deletes anyone from the
+machine and never touches fingerprints, admins, or numbers the app does not list.
 
 First time:
     1. Install Python 3 (python.org; tick "Add Python to PATH").
@@ -23,13 +26,13 @@ Options:
 """
 import datetime, json, os, sys, time, urllib.request, urllib.error, ssl, socket, traceback
 
-VERSION = "1.0"
+VERSION = "1.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONF = os.path.join(HERE, "dme-bridge.json")
 STATE = os.path.join(HERE, "dme-bridge-state.json")
 LOG = os.path.join(HERE, "dme-bridge.log")
 DEFAULTS = {"device_ip": "", "device_port": 4370, "device_password": 0, "app_url": "", "app_key": "",
-            "bridge_key": "", "every_minutes": 5, "sync_clock": True, "label": socket.gethostname()}
+            "bridge_key": "", "every_minutes": 5, "sync_clock": True, "sync_names": True, "label": socket.gethostname()}
 
 
 def log(msg):
@@ -107,6 +110,49 @@ def machine(cfg):
                            "Check that it is switched on, its network cable, and its IP address (Menu -> Comm. -> Ethernet)")
 
 
+def name_limit(conn):
+    # older machines keep 8 letters of a name, newer ones 24
+    return 8 if getattr(conn, "user_packet_size", 72) == 28 else 24
+
+
+def plan_names(raw_users, roster, limit):
+    """What to change on the machine: [(uid, user_id, name, existing_user_or_None)]"""
+    by = {str(u.user_id).strip(): u for u in raw_users}
+    next_uid = max([int(u.uid) for u in raw_users] or [0])
+    out = []
+    for r in roster:
+        uid_s = str(r.get("u", "")).strip()
+        name = "".join(ch for ch in str(r.get("n", "")) if 32 <= ord(ch) < 127).strip()[:limit]
+        if not uid_s.isdigit() or not name:
+            continue
+        u = by.get(uid_s)
+        if u is None:
+            next_uid += 1
+            out.append((next_uid, uid_s, name, None))
+        elif (u.name or "").strip() != name:
+            out.append((u.uid, uid_s, name, u))
+    return out
+
+
+def write_names(conn, changes):
+    if not changes:
+        return 0
+    conn.disable_device()
+    try:
+        for uid, uid_s, name, u in changes:
+            if u is not None:  # keep everything else exactly as it is: rights, password, card, fingerprints
+                conn.set_user(uid=u.uid, name=name, privilege=u.privilege, password=u.password or "",
+                              group_id=u.group_id or "", user_id=u.user_id, card=u.card or 0)
+            else:
+                conn.set_user(uid=uid, name=name, privilege=0, password="", group_id="", user_id=uid_s, card=0)
+    finally:
+        try:
+            conn.enable_device()
+        except Exception:
+            pass
+    return len(changes)
+
+
 def punch_rows(records, since):
     out = []
     for a in records:
@@ -127,11 +173,31 @@ def cycle(cfg, state, test=False):
         recs = conn.get_attendance() or []
         users = None
         today = datetime.date.today().isoformat()
-        if test or state.get("users_sent") != today:
+        try:
+            raw_users = conn.get_users() or []
+        except Exception:
+            raw_users = None
+        if raw_users is not None and (test or state.get("users_sent") != today):
+            users = [{"u": str(u.user_id).strip(), "n": (u.name or "").strip()} for u in raw_users]
+        # names from the app onto the machine (only if the machine's list was read, so nothing is overwritten by guess)
+        named, plan = None, []
+        if cfg.get("sync_names", True) and raw_users is not None:
             try:
-                users = [{"u": str(u.user_id).strip(), "n": (u.name or "").strip()} for u in conn.get_users() or []]
-            except Exception:
-                users = None
+                ro = rpc(cfg, "dme_bio_roster", {"p_key": cfg["bridge_key"]})
+                if isinstance(ro, dict) and ro.get("error") == "bad_key":
+                    raise RuntimeError("the app did not accept the bridge key: make a new one in Settings -> Biometric attendance and run --setup")
+                if isinstance(ro, dict) and isinstance(ro.get("list"), list):
+                    plan = plan_names(raw_users, ro["list"], name_limit(conn))
+                    if not test:
+                        named = write_names(conn, plan)
+                        if named:
+                            log(f"machine: {sum(1 for c in plan if c[3] is None)} added, {sum(1 for c in plan if c[3] is not None)} names corrected")
+            except RuntimeError as e:
+                if "bad_key" in str(e) or "did not accept" in str(e):
+                    raise
+                if state.get("names_warned") != today:
+                    log(f"names not sent to the machine: {e}")
+                    state["names_warned"] = today
         # the machine's clock: put it right once a day if it is more than 2 minutes out
         drift = None
         try:
@@ -155,13 +221,15 @@ def cycle(cfg, state, test=False):
     rows = punch_rows(recs, since)
     if test:
         log(f"machine {sn or '(no serial no.)'}: {len(recs)} punches stored, {len(users or [])} people enrolled, clock {drift if drift is not None else '?'} s out")
+        log(f"names from the app: {sum(1 for c in plan if c[3] is None)} to add, {sum(1 for c in plan if c[3] is not None)} to correct (nothing is changed by --test)")
         res = rpc(cfg, "dme_bio_push", {"p_key": cfg["bridge_key"], "p_sn": sn, "p_rows": [], "p_info": {"test": True}})
         if isinstance(res, dict) and res.get("ok"):
             log("the app accepted the bridge key: everything is ready")
         else:
             log(f"the app did not accept the bridge key: {res}")
         return
-    info = {"version": VERSION, "pc": cfg.get("label"), "ip": cfg["device_ip"], "stored": len(recs), "people": len(users) if users is not None else None, "drift": drift}
+    info = {"version": VERSION, "pc": cfg.get("label"), "ip": cfg["device_ip"], "stored": len(recs), "people": len(raw_users) if raw_users is not None else None,
+            "drift": drift, "named": named, "namelen": name_limit(conn), "pending": len(plan) - (named or 0)}
     added = send(cfg, sn, rows, users, info)
     if recs:
         state["last"] = max(a.timestamp for a in recs).strftime("%Y-%m-%d %H:%M:%S")
