@@ -72,9 +72,9 @@ language plpgsql security definer set search_path = public as $$
 declare n int; cut text := to_char(now() at time zone 'Asia/Karachi', 'YYYY-MM-DD HH24:MI:SS');
 begin
   if public.dme_role() is distinct from 'Admin' then return jsonb_build_object('error', 'not_admin'); end if;
-  delete from dme_bio_punch;
+  delete from dme_bio_punch where true;   -- Supabase refuses a delete without WHERE
   get diagnostics n = row_count;
-  delete from dme_bio_user;
+  delete from dme_bio_user where true;
   insert into dme_bio_conf (k, v) values ('cut', cut) on conflict (k) do update set v = excluded.v;
   return jsonb_build_object('ok', true, 'deleted', n, 'cut', cut);
 end $$;

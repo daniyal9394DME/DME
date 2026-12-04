@@ -93,7 +93,7 @@ document.addEventListener("click",e=>{const b=e.target.closest('[data-act="bio-r
   const finish=()=>{if(want("ex")){DB.bioex=[];DB.settings.bioHol=[];done.push("excuses and holidays deleted")}
    if(want("renum")){const{map}=bioPlan(true);let n=0;bioPgts().forEach(p=>{const v=map.get(p.id);if(v&&String(p.bioNo||"")!==v){p.bioNo=v;n++}});done.push(`${n} PGTs renumbered`)}
    log(`Attendance: started over (${done.join("; ")||"nothing chosen"})`,"bio");BIO.key="";BIO.at=0;BIO.st=null;persist();toast("Started over");render()};
-  if(want("punch")){if(LIVE&&SYNC&&SYNC.sb){SYNC.sb.rpc("dme_bio_reset").then(({data,error})=>{if(error||!data||data.error){toast("Punches could not be deleted: "+(error?error.message:data?data.error:"")+". Run 13_bio_names.sql first.");return}done.push(`${data.deleted} punches deleted`);finish()});return true}
+  if(want("punch")){if(LIVE&&SYNC&&SYNC.sb){SYNC.sb.rpc("dme_bio_reset").then(({data,error})=>{if(error||!data||data.error){const m=error?error.message:data?data.error:"no answer";toast("Nothing was cleared: "+m+(/could not find|does not exist/i.test(m)?". Run 13_bio_names.sql in Supabase first.":/WHERE clause/i.test(m)?". Run 15_bio_reset_fix.sql in Supabase, then try again.":""));return}done.push(`${data.deleted} punches deleted`);finish()});return true}
    DB.bioLocal=[];done.push("punches deleted")}
   finish();return true},"Start over")});
 
