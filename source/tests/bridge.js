@@ -20,6 +20,7 @@ const py=['python3','python'].find(c=>{try{execFileSync(c,['--version']);return 
  expect(!sql(`select count(*) from dme_bio_key where hash='${k.key}'`).startsWith('1')&&sql(`select count(*) from dme_bio_key where hash=dme_bio_hash('${k.key}')`)==='1','only a hash of the key is kept');
  // the stand-in app server: the bridge's calls go to the real functions
  const calls=[];const srv=http.createServer((req,res)=>{let b='';req.on('data',c=>b+=c);req.on('end',()=>{calls.push({url:req.url,h:req.headers,body:b});
+  if(req.url==='/rest/v1/rpc/dme_bio_roster'){const q=JSON.parse(b);res.writeHead(200,{'content-type':'application/json'});return res.end(sql(`select dme_bio_roster(:'p'::jsonb->>'p_key')`,JSON.stringify(q)))}
   if(req.url!=='/rest/v1/rpc/dme_bio_push'){res.writeHead(404);return res.end('{}')}const q=JSON.parse(b);
   const out=sql(`select dme_bio_push(:'p'::jsonb->>'p_key',:'p'::jsonb->>'p_sn',:'p'::jsonb->'p_rows',:'p'::jsonb->'p_users',:'p'::jsonb->'p_info')`,JSON.stringify(q));res.writeHead(200,{'content-type':'application/json'});res.end(out)})});
  await new Promise(r=>srv.listen(0,'127.0.0.1',r));const port=srv.address().port;
@@ -31,12 +32,26 @@ F = os.environ["FAKE_MACHINE"]
 class _A:
     def __init__(s, u, t, st, p): s.user_id, s.timestamp, s.status, s.punch = u, t, st, p
 class _U:
-    def __init__(s, u, n): s.user_id, s.name = u, n
+    def __init__(s, i, r):
+        s.uid, s.user_id, s.name = r[2] if len(r) > 2 else i + 1, r[0], r[1]
+        s.privilege, s.password, s.group_id, s.card = (r[3] if len(r) > 3 else 0), (r[4] if len(r) > 4 else ""), "", (r[5] if len(r) > 5 else 0)
 class _C:
     def __init__(s): s.m = json.load(open(F))
     def get_serialnumber(s): return s.m["sn"]
     def get_attendance(s): return [_A(r[0], datetime.datetime.strptime(r[1], "%Y-%m-%d %H:%M:%S"), 1, 0) for r in s.m["punches"]]
-    def get_users(s): return [_U(u, n) for u, n in s.m["users"]]
+    user_packet_size = 72
+    def get_users(s): return [_U(i, r) for i, r in enumerate(s.m["users"])]
+    def disable_device(s): s.m["disabled"] = s.m.get("disabled", 0) + 1
+    def enable_device(s): s.m["enabled"] = s.m.get("enabled", 0) + 1; json.dump(s.m, open(F, "w"))
+    def set_user(s, uid=None, name="", privilege=0, password="", group_id="", user_id="", card=0):
+        if uid is None: raise Exception("uid must be given")
+        for r in s.m["users"]:
+            if (r[2] if len(r) > 2 else None) == uid or r[0] == user_id:
+                if r[0] != user_id: raise Exception("would overwrite another user")
+                r[1] = name; r[2:] = [uid, privilege, password, card]; break
+        else:
+            s.m["users"].append([user_id, name, uid, privilege, password, card])
+        s.m.setdefault("writes", []).append([uid, user_id, name]); json.dump(s.m, open(F, "w"))
     def get_time(s): return datetime.datetime.now() + datetime.timedelta(seconds=s.m.get("drift", 0))
     def set_time(s, t): s.m["clock_set"] = t.isoformat(); json.dump(s.m, open(F, "w"))
     def disconnect(s): pass
@@ -81,5 +96,36 @@ class ZK:
  expect(JSON.parse(sql(as('bio-admin@example.org',admin)+`select dme_bio_key_off(${k.id})`)).ok,'Admin switches the key off');
  conf({});r=await run('--once');expect(/did not accept the bridge key/.test(r.stdout),'a switched-off key is refused');
  expect(JSON.parse(sql(`select dme_bio_push('x','y','[]'::jsonb)`)).error==='bad_key','anyone without a key is refused');
- sql("delete from dme_bio_punch where sn like 'TEST%' or sn='usb';delete from dme_bio_user where sn like 'TEST%';delete from dme_bio_key where label like 'Test%';delete from dme_staff where email like 'bio-%@example.org'");
+ // ---- names from the app onto the machine (13_bio_names.sql, bridge 1.1)
+ const k2=JSON.parse(sql(as('bio-admin@example.org',admin)+"select dme_bio_key_new('Test PC 2')"));conf({bridge_key:k2.key});
+ sql("delete from dme_records where coll='pgts' and id in ('PBX1','PBX2','PBX3')");
+ const pg=(id,name,spec,no,reg)=>sql(`insert into dme_records(coll,id,ord,data) values('pgts','${id}',0,:'p'::jsonb)`,JSON.stringify({id,name,spec,program:'FCPS',reg:reg||'Verified',bioNo:no}));
+ pg('PBX1','Dr. Zara Madeup','General Cardiology','11');pg('PBX2','Ali Testcase','Cardiac Surgery','12');pg('PBX3','Not Verified','Radiology','13','Pending');
+ const ro=JSON.parse(sql(`select dme_bio_roster('${k2.key}')`));
+ expect(ro.list.length===2&&ro.list[0].u==='11'&&ro.list[0].n==='Zara Madeup GC'&&ro.list[1].n==='Ali Testcase CS','roster: verified PGTs with numbers, name + specialty tag: '+JSON.stringify(ro.list));
+ expect(JSON.parse(sql("select dme_bio_roster('wrong')")).error==='bad_key','roster only with a valid bridge key');
+ const m2={sn:'TEST-K50-002',drift:0,users:[['1','DIRECTOR',1,14,'1234',0],['2','TEST',2,0,'',0]],punches:[]};fs.writeFileSync(mach,JSON.stringify(m2));
+ r=await run('--test');expect(/names from the app: 2 to add, 0 to correct/.test(r.stdout)&&!JSON.parse(fs.readFileSync(mach)).writes,'--test: says what it would add, changes nothing');
+ r=await run('--once');let M=JSON.parse(fs.readFileSync(mach));
+ expect(M.users.some(u=>u[0]==='11'&&u[1]==='Zara Madeup GC')&&M.users.some(u=>u[0]==='12'&&u[1]==='Ali Testcase CS'),'numbers 11 and 12 added to the machine with their names');
+ expect(JSON.stringify(M.users.find(u=>u[0]==='1'))===JSON.stringify(['1','DIRECTOR',1,14,'1234',0])&&M.users.find(u=>u[0]==='2')[1]==='TEST','the admin and the test user on the machine are untouched');
+ expect(M.writes.every(w=>w[0]>2)&&M.disabled===1&&M.enabled===1,'new users get free slots; the machine is paused only while writing');
+ r=await run('--once');M=JSON.parse(fs.readFileSync(mach));expect(M.writes.length===2,'nothing written again when the names are right');
+ sql(`update dme_records set data=jsonb_set(data,'{name}','"Zara Newname"') where coll='pgts' and id='PBX1'`);
+ const priv=M.users.find(u=>u[0]==='11');M.users.find(u=>u[0]==='11')[3]=14;fs.writeFileSync(mach,JSON.stringify(M));
+ r=await run('--once');M=JSON.parse(fs.readFileSync(mach));const u11=M.users.find(u=>u[0]==='11');
+ expect(u11[1]==='Zara Newname GC'&&u11[3]===14&&u11[2]===priv[2],'a changed name is corrected; slot and rights kept');
+ expect(/names corrected/.test(r.stdout),'the bridge window says so');
+ sql(`update dme_records set data=jsonb_set(coalesce(data,'{}'::jsonb),'{bio}',coalesce(data->'bio','{}'::jsonb)||'{"tags":{"General Cardiology":"CARD"}}'::jsonb) where coll='meta' and id='settings'`);
+ if(sql("select count(*) from dme_records where coll='meta' and id='settings'")==='1'){r=await run('--once');M=JSON.parse(fs.readFileSync(mach));expect(M.users.find(u=>u[0]==='11')[1]==='Zara Newname CARD','a tag changed in the app reaches the machine')}
+ const st2=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_status()'));expect(st2.keys.some(x=>x.label==='Test PC 2'&&x.info&&x.info.version==='1.1'&&x.info.pending===0),'status: bridge 1.1, names up to date');
+ // ---- start over
+ const pad=n=>String(n).padStart(2,'0'),loc=x=>`${x.getFullYear()}-${pad(x.getMonth()+1)}-${pad(x.getDate())} ${pad(x.getHours())}:${pad(x.getMinutes())}:${pad(x.getSeconds())}`;
+ expect(JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_reset()')).error==='not_admin','only an Admin can start over');
+ const rs=JSON.parse(sql(as('bio-admin@example.org',admin)+'select dme_bio_reset()'));expect(rs.ok&&+sql('select count(*) from dme_bio_punch')===0,'start over: all punches deleted');
+ const cut=rs.cut,later=sql(`select to_char('${cut}'::timestamp + interval '1 minute','YYYY-MM-DD HH24:MI:SS')`);
+ const add=JSON.parse(sql(`select dme_bio_push('${k2.key}','TEST-K50-002',:'p'::jsonb)`,JSON.stringify([{u:'11',t:'2026-01-05 08:00:00'},{u:'11',t:later}])));
+ expect(add.added===1,'after starting over, old punches still on the machine are ignored; new ones count');
+ sql("delete from dme_bio_conf where k='cut'");
+ sql("delete from dme_records where coll='pgts' and id in ('PBX1','PBX2','PBX3');delete from dme_bio_punch where sn like 'TEST%' or sn='usb';delete from dme_bio_user where sn like 'TEST%';delete from dme_bio_key where label like 'Test%';delete from dme_staff where email like 'bio-%@example.org'");
  srv.close();fs.rmSync(dir,{recursive:true,force:true})})();
