@@ -30,14 +30,19 @@ function bioSort(L,order){const C=(a,b)=>String(a||"").localeCompare(String(b||"
  return L.slice().sort(f)}
 function bioBlockStarts(){const R=bioNum(),S=[...new Set(bioPgts().map(p=>p.spec))].sort((a,b)=>specIdx(a)-specIdx(b)),out={};S.forEach((s,i)=>{const v=R.blocks&&R.blocks[s];out[s]=v!=null&&v!==""?+v:(i+1)*(+R.block||100)+1});return out}
 /* the numbers the rules give: all = every PGT (renumber), else only those without a number. cur = numbers already typed in the list */
-function bioPlan(all,cur){const R=bioNum(),res=bioReservedSet(R.reserved),L=bioPgts(),get=p=>cur&&cur.has(p.id)?cur.get(p.id):(p.bioNo!=null?String(p.bioNo):"");
+function bioPlan(all,cur,only){const R=bioNum(),res=bioReservedSet(R.reserved),L=bioPgts(),get=p=>cur&&cur.has(p.id)?cur.get(p.id):(p.bioNo!=null?String(p.bioNo):"");
  const used=new Set(res),out=new Map(),notes=[];
  if(!all)L.forEach(p=>{const v=get(p);if(v){used.add(v);out.set(p.id,v)}});
  DB.pgts.filter(p=>!L.includes(p)&&p.bioNo).forEach(p=>used.add(String(p.bioNo)));
- const todo=bioSort(L.filter(p=>all||!get(p)),R.order==="spec_name"&&R.mode==="block"?"name":R.order);
+ /* numbers already on the machine (sent by the office computer) are never given again */
+ if(!all&&typeof BIO!=="undefined")(BIO.users||[]).forEach(u=>{if(/^\d+$/.test(String(u.u)))used.add(String(u.u))});
+ /* newcomers continue after the highest number in use: a gap left by a removed number is not reused (its fingerprints may still be on the machine) */
+ const inUse=[...out.values()].map(Number).concat(DB.pgts.filter(p=>!L.includes(p)&&p.bioNo).map(p=>+p.bioNo)).filter(n=>!res.has(String(n)));
+ const hiFrom=(a,b)=>{const L2=inUse.filter(n=>n>=a&&(b==null||n<b));return L2.length?Math.max(...L2)+1:a};
+ const todo=bioSort(L.filter(p=>(all||!get(p))&&(!only||only.has(p.id))),R.order==="spec_name"&&R.mode==="block"?"name":R.order);
  const next=n=>{while(used.has(String(n)))n++;return n};
- if(R.mode==="block"){const B=bioBlockStarts(),pos={},size=+R.block||100;todo.forEach(p=>{const st=B[p.spec]||1;let n=next(Math.max(st,pos[p.spec]||st));pos[p.spec]=n+1;used.add(String(n));out.set(p.id,String(n));if(n>=st+size)notes.push(`${p.spec} has more PGTs than its block of ${size}`)})}
- else{let n=Math.max(1,+R.start||1);todo.forEach(p=>{n=next(n);used.add(String(n));out.set(p.id,String(n));n++})}
+ if(R.mode==="block"){const B=bioBlockStarts(),pos={},size=+R.block||100;todo.forEach(p=>{const st=B[p.spec]||1;let n=next(Math.max(st,pos[p.spec]||(all?st:hiFrom(st,st+size))));pos[p.spec]=n+1;used.add(String(n));out.set(p.id,String(n));if(n>=st+size)notes.push(`${p.spec} has more PGTs than its block of ${size}`)})}
+ else{let n=Math.max(1,+R.start||1);if(!all)n=Math.max(n,hiFrom(n));todo.forEach(p=>{n=next(n);used.add(String(n));out.set(p.id,String(n));n++})}
  return{map:out,notes:[...new Set(notes)]}}
 
 /* ---------- the Machine numbers list: rules, machine names, reserved numbers ---------- */

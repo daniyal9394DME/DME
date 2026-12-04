@@ -17,5 +17,6 @@ Never run `00_reset.sql` or `02_pilot_setup.sql` on the live database: they are 
 | 11_forms_update.sql | Rotation form: movement order optional. Workshop form: PGTs at RIC must pick their name from the list. Repeats 05 and 08, so it can be run on its own | No |
 | 12_biometric.sql | Fingerprint attendance: punches from the machine (sent by the office computer's bridge with its key), machine names, bridge keys | No |
 | 13_bio_names.sql | Fingerprint machine: names from the app sent to the machine (bridge 1.1); Start over (delete punches received so far) | No |
+| 14_bio_people.sql | Fingerprint machine: staff and others on the numbers kept free (names sent to the machine); who has punched (to list PGTs not enrolled yet) | No |
 
 When you add a script, add a row here and set it to "No" until the Director confirms he has run it.

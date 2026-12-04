@@ -16,6 +16,7 @@ drop function if exists public.dme_bio_roster(text);
 drop function if exists public.dme_bio_reset();
 drop function if exists public.dme_bio_tag(text);
 drop table if exists public.dme_bio_conf;
+drop function if exists public.dme_bio_seen();
 drop table if exists public.dme_records cascade;
 drop table if exists public.dme_staff cascade;
 drop function if exists public.dme_push_save(jsonb, text[], text);
