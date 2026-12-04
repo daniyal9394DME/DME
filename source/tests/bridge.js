@@ -104,6 +104,18 @@ class ZK:
  const ro=JSON.parse(sql(`select dme_bio_roster('${k2.key}')`));
  expect(ro.list.length===2&&ro.list[0].u==='11'&&ro.list[0].n==='Zara Madeup GC'&&ro.list[1].n==='Ali Testcase CS','roster: verified PGTs with numbers, name + specialty tag: '+JSON.stringify(ro.list));
  expect(JSON.parse(sql("select dme_bio_roster('wrong')")).error==='bad_key','roster only with a valid bridge key');
+ // staff and others (14_bio_people.sql): on the roster with their own tag; someone switched off is left out
+ const hadMeta=sql("select count(*) from dme_records where coll='meta' and id='settings'")==='1';
+ if(!hadMeta)sql(`insert into dme_records(coll,id,ord,data) values('meta','settings',0,'{}'::jsonb)`);
+ const oldBio=sql("select coalesce(data->'bio','null'::jsonb)::text from dme_records where coll='meta' and id='settings'");
+ sql(`update dme_records set data=jsonb_set(data,'{bio}',coalesce(data->'bio','{}'::jsonb)||:'p'::jsonb) where coll='meta' and id='settings'`,JSON.stringify({people:[{id:'a',no:'3',name:'Imran Ahmed',tag:'DMET'},{id:'b',no:'4',name:'Gone Person',tag:'DMET',off:true}]}));
+ const ro2=JSON.parse(sql(`select dme_bio_roster('${k2.key}')`)).list;
+ expect(ro2.some(x=>x.u==='3'&&x.n==='Imran Ahmed DMET')&&!ro2.some(x=>x.u==='4')&&ro2.some(x=>x.u==='11'),'roster: staff on their numbers with their tag; switched off left out; PGTs still there');
+ sql(`update dme_records set data=jsonb_set(data,'{bio}',:'p'::jsonb) where coll='meta' and id='settings'`,oldBio);if(!hadMeta)sql("delete from dme_records where coll='meta' and id='settings'");
+ sql("insert into dme_bio_punch(sn,uid,ts) values('TEST-SEEN','11','2026-12-01 08:00'),('TEST-SEEN','11','2026-12-02 08:00')");
+ const seen=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_seen()'));expect(seen.list.some(x=>x.u==='11'&&x.n>=2),'who has punched: number 11');
+ expect(JSON.parse(sql('select dme_bio_seen()')).error==='not_staff','not shown to anyone who is not staff');
+ sql("delete from dme_bio_punch where sn='TEST-SEEN'");
  const m2={sn:'TEST-K50-002',drift:0,users:[['1','DIRECTOR',1,14,'1234',0],['2','TEST',2,0,'',0]],punches:[]};fs.writeFileSync(mach,JSON.stringify(m2));
  r=await run('--test');expect(/names from the app: 2 to add, 0 to correct/.test(r.stdout)&&!JSON.parse(fs.readFileSync(mach)).writes,'--test: says what it would add, changes nothing');
  r=await run('--once');let M=JSON.parse(fs.readFileSync(mach));
