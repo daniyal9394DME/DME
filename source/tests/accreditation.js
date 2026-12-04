@@ -61,7 +61,7 @@ await d.click(`${row('Radiology','UHS (MD)')} [data-act="ac-edit"]`);await d.wai
 await d.click('#sheetform [data-act="ac-del"]');await d.click('#sheetform [data-act="ac-del"]');await d.waitForTimeout(300);
 expect(await d.$(row('Radiology','UHS (MD)'))===null,'extra programme removed');
 await d.click(`${row('Cardiac Surgery','UHS (MS)')} [data-act="ac-edit"]`);await d.waitForTimeout(200);
-expect(!(await d.$('#sheetform [data-act="ac-del"]')),'programmes from the specialty settings cannot be removed here');await d.click('.sheet header [data-act="close"]');await d.waitForTimeout(200);
+expect(await d.$$eval('#sheetform [data-act="ac-del"]',a=>a.every(b=>/Clear all entries/.test(b.textContent))),'programmes from the specialty settings cannot be removed here (only their entries cleared)');await d.click('.sheet header [data-act="close"]');await d.waitForTimeout(200);
 // a renamed specialty keeps its records
 await d.evaluate(()=>{sheetSpec(specOf('Radiology'));document.querySelector('#sheetform [name=name]').value='Diagnostic Radiology';document.querySelector('.sheet [data-act="save"]').click()});await d.waitForTimeout(300);
 expect(await d.evaluate(()=>!!acFind('Diagnostic Radiology','FCPS')&&!acFind('Radiology','FCPS')),'rename in Settings carries the records');
