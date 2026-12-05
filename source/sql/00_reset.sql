@@ -53,3 +53,6 @@ drop function if exists public.dme_sur_find(text, text) cascade;
 drop function if exists public.dme_mob(text) cascade;
 drop function if exists public.dme_ws_pgts(text);
 drop function if exists public.dme_submit_obs(jsonb);
+drop function if exists public.dme_submit_fb2(text, jsonb, text, boolean);
+drop function if exists public.dme_fb_track(text);
+drop function if exists public.dme_fb_norm(text);
