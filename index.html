@@ -1723,7 +1723,7 @@ function vPgts(){
    <div class="kpis small"><div class="kpi"><span class="n">${k("uhs").length}</span><span class="l">UHS, new inductees starting their first 6 months</span></div><div class="kpi"><span class="n">${k("fcps").length}</span><span class="l">FCPS, back after 2 years at a rotational institute</span></div><div class="kpi"><span class="n">${k("all").length}</span><span class="l">Whole training at RIC, new inductees</span></div></div>
    <div class="legend">${specs.map(s=>`<span><b>${esc(s)}</b> ${A.filter(p=>p.spec===s).length}</span>`).join("")}</div>
    <p class="subt" style="margin:0">UHS PGTs returning after their 1.5 years outside are not counted here, because they already started at RIC. ${sessKey(UI.cy)>sessKey(curSess())?"New UHS inductees for a future cycle appear once they register.":""}</p></div>`}
- return`<div class="head"><div><h2>Trainee register</h2><p>${rows.length} shown · new PGTs join through the registration link</p></div><div class="actions">${waBtn("pgts","WhatsApp these")}${xbtn("pgts")}</div></div>
+ return`<div class="head"><div><h2>Trainee register</h2><p>${rows.length} shown · new PGTs join through the registration link</p></div><div class="actions">${waBtn("pgts","WhatsApp these")}${vcfBtn("pgt")}${xbtn("pgts")}</div></div>
  <div class="panel" style="display:grid;gap:10px">
   <div class="toolbar"><input type="search" id="q" placeholder="Search name, PGT ID or supervisor" value="${esc(UI.q)}" aria-label="Search">
    <select id="fspec" aria-label="Specialty"><option value="">All specialties</option>${specNames(1).map(s=>`<option ${UI.spec===s?"selected":""}>${s}</option>`).join("")}</select>
@@ -2735,7 +2735,7 @@ function regFlags(w){const f=[];if(regCount(w,"Payment to verify"))f.push(`${reg
 UI.rgTab="Confirmed";
 function regPanel(w){if(w.stage<3)return"";const R=regsOf(w),pay=w.fee&&w.payMode!=="free";const fl=regFlags(w);
  const list=R.filter(r=>r.status===UI.rgTab).sort((a,b)=>a.at<b.at?-1:1);const nm=r=>esc(stripOther(r.a.name)||"—");
- return`<div class="panel" style="display:grid;gap:12px"><div class="head"><h3 style="margin:0">Registration</h3><div class="actions">${xbtn("regs:"+w.id,"Download list")}${waBtn("regs:"+w.id+":"+UI.rgTab,"WhatsApp "+UI.rgTab.toLowerCase())}<a class="btn small" href="#attend-${w.id}">Attendance sheet</a><a class="btn small" href="#rgedit-${w.id}">Edit form</a><button class="btn small" data-act="rg-settings">Seats and payment</button></div></div>
+ return`<div class="panel" style="display:grid;gap:12px"><div class="head"><h3 style="margin:0">Registration</h3><div class="actions">${xbtn("regs:"+w.id,"Download list")}${vcfBtn("ws:"+w.id)}${waBtn("regs:"+w.id+":"+UI.rgTab,"WhatsApp "+UI.rgTab.toLowerCase())}<a class="btn small" href="#attend-${w.id}">Attendance sheet</a><a class="btn small" href="#rgedit-${w.id}">Edit form</a><button class="btn small" data-act="rg-settings">Seats and payment</button></div></div>
  <div class="kpis small4"><div class="kpi"><span class="n">${R.filter(holdsSeat).length}<span class="of"> / ${w.seats??"—"}</span></span><span class="l">Seats taken</span></div><div class="kpi"><span class="n">${regCount(w,"Confirmed")}</span><span class="l">Confirmed${pay?" and paid":""}</span></div><div class="kpi"><span class="n">${regCount(w,"Waiting list")}</span><span class="l">Waiting list</span></div><div class="kpi"><span class="n">${pay?money(R.filter(r=>r.status==="Confirmed"&&r.paid).length*w.fee):"Free"}</span><span class="l">Fees received</span></div></div>
  <p class="subt" style="margin:0">${!w.fee||w.payMode==="free"?"Free: the first "+(w.seats??"—")+" registrations are confirmed; the rest go to the waiting list.":w.payMode==="proof"?`Pay first: people pay ${money(w.fee)} to the RIC account and enter the transaction ID with a receipt photo. Their seat is held while you verify the payment. Without a receipt the form cannot be submitted, which stops dummy entries.`:`Seat hold: the seat is held for ${w.holdHours||48} hours; if payment is not verified by then, the seat goes to the next person on the waiting list.`} ${w.fbOpen?"":""}</p>
  ${fl.length?`<div class="flag">${fl.map(esc).join("<br>")}${regsOf(w).some(r=>r.status==="Awaiting payment"&&r.holdUntil<new Date().toISOString())?` <button class="btn small" data-act="rg-expire">Release expired holds</button>`:""}</div>`:""}
@@ -3711,7 +3711,7 @@ UI.mpick="pgts";UI.mq="";
 function vMessages(){const M=UI.msg,R=M.recs,ok=R.filter(r=>waNum(r.mobile)),no=R.filter(r=>!waNum(r.mobile));const next=ok.find(r=>!M.sent[r.key]);
  const pool=UI.mpick==="pgts"?verified().filter(p=>CUR.get(p.id).active).map(recPgt):UI.mpick==="fac"?DB.faculty.map(recFac):DB.workshops.flatMap(w=>regsOf(w).filter(r=>r.status!=="Cancelled").map(r=>recReg(w,r)));
  const q=UI.mq.toLowerCase(),shown=q.length>=2?pool.filter(r=>(r.name+" "+r.sub).toLowerCase().includes(q)).slice(0,12):[];
- return`<div class="head"><div><h2>WhatsApp messages</h2><p>Choose who gets the message, write it once, then send it through WhatsApp. Each person gets their own copy with their name filled in.</p></div></div>
+ return`<div class="head"><div><h2>WhatsApp messages</h2><p>Choose who gets the message, write it once, then send it through WhatsApp. Each person gets their own copy with their name filled in.</p></div><div class="actions">${vcfBtn("all","Contacts for phone (save numbers first)")}</div></div>
  <div class="cols certcols">
  <div style="display:grid;gap:14px;align-content:start;min-width:0">
   <div class="panel" style="display:grid;gap:10px"><div class="head"><h3 style="margin:0">Message</h3><select id="msg-tpl" aria-label="Start from a template">${MSG_TPL.map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></div>
@@ -4255,7 +4255,7 @@ function vRotating(){const L=rotOnly(),t=iso(TODAY),can=!isViewer();const by=s=>
  const cur=by("Current"),markedToday=cur.filter(v=>v.att?.[t]).length,isOffToday=rotOff().includes(TODAY.getDay());
  const todayCell=v=>{const m=v.att?.[t];return`<div class="attbtns">${["P","A","L"].map(s=>`<button class="ab ${m?.s===s?"on a-"+s:""}" data-att="${v.id}|${t}|${s}" ${can?"":"disabled"} title="${AT_L[s]}">${s}</button>`).join("")}${m?.t?`<span class="subt">${m.t}</span>`:""}</div>`};
  return`<div class="head"><div><h2>Rotating trainees</h2><p>PGTs from other institutes on short rotations at RIC. They mark attendance daily; the experience certificate shows their attendance.</p></div>
-  <div class="actions">${xbtn("rotating")}${can?`<a class="btn" href="#kiosk">Open attendance kiosk</a><button class="btn primary" data-act="rot-add">Add rotating trainee</button>`:""}</div></div>
+  <div class="actions">${vcfBtn("rot")}${xbtn("rotating")}${can?`<a class="btn" href="#kiosk">Open attendance kiosk</a><button class="btn primary" data-act="rot-add">Add rotating trainee</button>`:""}</div></div>
  ${rotLinkPanel()}
  <div class="kpis">${[["Current",cur.length,`${markedToday} of ${cur.length} marked today`],["Upcoming",by("Upcoming").length,"starting later"],["Completed",by("Completed").length,`${by("Completed").filter(v=>!v.cert).length} certificates to issue`]].map(([k,n,s])=>`<button class="kpi" data-rottab="${k}" aria-pressed="${UI.rotTab===k}"><span class="n">${n}</span><span class="l">${k}</span><span class="sub">${s}</span></button>`).join("")}</div>
  <div class="panel flush"><div style="padding:12px 16px 0;display:grid;gap:8px"><div class="toolbar"><div class="chips">${tabs.map(k=>`<button class="chip" data-rottab="${k}" aria-pressed="${UI.rotTab===k}">${k}<span class="c">${by(k).length}</span></button>`).join("")}</div><input type="search" id="rotq" placeholder="Search name, institute or unit" value="${esc(UI.rotQ)}" aria-label="Search"></div>
@@ -7165,7 +7165,7 @@ function vObservers(){const L=obsList(),t=iso(TODAY),can=!isViewer(),c=obsCfg();
   if(!v.start)return`${esc(st)}${v.closed?`<div class="subt">${esc(v.closed.why||"")}</div>`:""}`;const dl=rotDaysLeft(v);return`${fd(v.start)} – ${fd(v.left||v.end)}<div class="subt">${obsWeeks(obsLen(v))}${st==="Current"?` · ${dl===0?"<b class=\"d-red\">last day</b>":dl+" day"+(dl===1?"":"s")+" left"}`:st==="Upcoming"?` · starts in ${days(P(v.start),TODAY)} days`:""} · ${obsWinTxt(obsWin(v))}${f?` · <span class="d-red">${money(f.amt)} unpaid</span>`:""}</div>`};
  const statusTab=["Applied","Challan issued","To forward","With the MS","Closed"].includes(tab);
  return`<div class="head"><div><h2>Observership</h2><p>Doctors, students, nurses, technologists and other staff observing at RIC. Apply online → the HOD signs → challan issued here → fee paid → sent to the MS → office order (about 1.5 weeks) → the observership starts. ${money(c.fee1)} for the first ${obsWeeks(c.block)}, ${money(c.fee2)} for each further ${obsWeeks(c.block)}, up to ${obsWeeks(c.maxDays)}.</p></div>
-  <div class="actions">${xbtn("observers")}${can?`<a class="btn" href="#kiosk">Open attendance kiosk</a><button class="btn" data-act="obs-cfg">Fees, times and form</button><button class="btn primary" data-act="obs-add">Add applicant</button>`:""}</div></div>
+  <div class="actions">${vcfBtn("obs")}${xbtn("observers")}${can?`<a class="btn" href="#kiosk">Open attendance kiosk</a><button class="btn" data-act="obs-cfg">Fees, times and form</button><button class="btn primary" data-act="obs-add">Add applicant</button>`:""}</div></div>
  ${can?obsLinkPanel():""}
  ${can?(H=>H.length?`<div class="panel" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>Cash with the DME&T office: ${money(H.reduce((a,x)=>a+(+x.f.amt||0),0))}</b> <span class="subt">from ${H.length} paid challan${H.length>1?"s":""}, not yet handed to the Accounts Office</span></span><button class="btn small primary" data-act="obs-acc">Hand over to Accounts…</button></div>`:"")(obsCashHeld()):""}
  ${end.length&&can?`<div class="panel" style="display:grid;gap:10px;border-color:var(--warn,#c98a00)"><h3 style="margin:0">Ending soon · ${end.length}</h3><p class="subt" style="margin:0">Offer an extension or tell them it is ending. Sending either message (or pressing <b>Done</b>) clears the reminder.</p>
@@ -7447,7 +7447,7 @@ function obsPubRender(done){const c=obsPubCfg();
   <fieldset class="pfsec"><legend>2. Educational details</legend><label class="f"><span class="req">You are a</span><select name="cat">${opt(["",...(c.cats&&c.cats.length?c.cats:OBS_CATS)],"")}</select></label>
    ${f("degree","Degree programme",{ph:"e.g. MBBS, BDS, BS Cardiac Perfusion, BS Nursing",list:"obs-deg"})}<datalist id="obs-deg">${["MBBS","BDS","BS Nursing","BS Cardiac Perfusion","BS Medical Imaging Technology","BS Medical Laboratory Technology","BS Cardiology Technology","DAE / Diploma","Pharm-D","DPT"].map(x=>`<option value="${x}">`).join("")}</datalist>
    ${f("inst","Institution / university",{ph:"e.g. Rawalpindi Medical University"})}<div class="grid2">${f("yearStudy","Year of study / passing",{ph:"e.g. 4th year, 2025"})}${f("status2","Current semester / status",{ph:"e.g. 7th semester, graduated, working"})}</div></fieldset>
-  <fieldset class="pfsec"><legend>3. Observership details</legend><label class="f"><span class="req">Department applied for</span><select name="unit">${opt(["",...(c.units&&c.units.length?c.units:ROT_UNITS)],"")}</select></label>
+  <fieldset class="pfsec"><legend>3. Observership details</legend><label class="f"><span class="req">Department applied for</span><select name="unit">${opt(["",...(c.units&&c.units.length?c.units:ROT_UNITS),["__other","Other (write the department)"]],"")}</select><input name="unitOther" class="otherbox" style="display:none" placeholder="Write the department" aria-label="Other department"></label>
    <label class="f"><span class="req">Duration requested</span><select name="blocks">${opt(obsDurOpts(c),"1")}</select></label>
    <label class="f"><span class="req">Reason / purpose of observership</span><textarea name="reason" rows="3"></textarea></label></fieldset>
   <fieldset class="pfsec"><legend>4. Documents</legend><p class="qd" style="margin:0">Photo or PDF, up to 5 MB each.</p>
@@ -7465,7 +7465,7 @@ document.addEventListener("click",async e=>{const dl=e.target.closest('[data-act
  let mob=g("mobile").replace(/\D/g,"");if(mob.startsWith("92"))mob="0"+mob.slice(2);if(!/^03\d{9}$/.test(mob))return bad("Enter your contact number as 03xx-xxxxxxx.");
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(g("email")))return bad("Enter a valid email address.");
  if(!g("cat"))return bad("Choose what you are (doctor, student, nurse…).");if(!g("degree"))return bad("Enter your degree programme.");if(!g("inst"))return bad("Enter your institution or university.");if(!g("yearStudy"))return bad("Enter your year of study or passing.");if(!g("status2"))return bad("Enter your current semester or status.");
- if(!g("unit"))return bad("Choose the department.");if(g("reason").length<5)return bad("Write the reason or purpose of your observership.");
+ if(!g("unit"))return bad("Choose the department.");if(g("unit")==="__other"&&g("unitOther").length<3)return bad("Write the name of the department.");if(g("reason").length<5)return bad("Write the reason or purpose of your observership.");
  const fl=n=>{const i=fm.querySelector(`input[type=file][name="${n}"]`);return i&&i.files&&i.files[0]},ph=fl("photoDoc"),c1=fl("cnicDoc"),c2=fl("cnic2Doc"),att=g("attached");
  if(!ph)return bad("Attach your photograph.");if(!/^image\//.test(ph.type))return bad("Your photograph must be a picture (JPG or PNG).");if(!c1)return bad("Attach a photo of your CNIC.");
  if(att!=="1"&&att!=="0")return bad("Say whether you are studying or working at an institute now.");
@@ -7476,7 +7476,7 @@ document.addEventListener("click",async e=>{const dl=e.target.closest('[data-act
  er.textContent="";b.disabled=true;b.textContent="Uploading…";const folder=`observers/${Date.now()}-${Math.random().toString(36).slice(2,8)}`,docs={};
  try{for(const[k,x] of [["photo",ph],["cnic",c1],["cnic2",c2],["idcard",ic],["letter",lt],["degree",dg]]){if(!x)continue;const path=`${folder}/${k}.${(x.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")}`;
    const{error}=await SYNC.sb.storage.from("dme-uploads").upload(path,x,{contentType:x.type||undefined});if(error)throw new Error("upload");docs[k]=path}
-  b.textContent="Sending…";const p={title:g("title"),name,father:g("father"),gender:g("gender"),cnic:cn,mobile:mob.slice(0,4)+"-"+mob.slice(4),email:g("email").toLowerCase(),cat:g("cat"),degree:g("degree"),inst:g("inst"),yearStudy:g("yearStudy"),status2:g("status2"),unit:g("unit"),blocks:+g("blocks")||1,reason:g("reason"),attached:att==="1",docs};
+  b.textContent="Sending…";const p={title:g("title"),name,father:g("father"),gender:g("gender"),cnic:cn,mobile:mob.slice(0,4)+"-"+mob.slice(4),email:g("email").toLowerCase(),cat:g("cat"),degree:g("degree"),inst:g("inst"),yearStudy:g("yearStudy"),status2:g("status2"),unit:g("unit")==="__other"?g("unitOther"):g("unit"),blocks:+g("blocks")||1,reason:g("reason"),attached:att==="1",docs};
   const{data,error}=await SYNC.sb.rpc("dme_submit_obs",{p});if(error||!data)throw new Error("send");
   if(data.error){b.disabled=false;b.textContent="Submit application";return bad(data.error==="duplicate"?"You already have an observership application with RIC. Contact the DME&T office.":data.error==="closed"?"Applications have just closed. Contact the DME&T office.":"Some details are missing or not valid. Check the form.")}
   const v={...p,kind:"obs",cnic:cn.slice(0,5)+"-"+cn.slice(5,12)+"-"+cn.slice(12),regAt:new Date().toISOString(),src:"form"},fee={id:"F",kind:"first",blocks:p.blocks,amt:data.amt,challan:data.challan,at:new Date().toISOString(),status:"unpaid"};v.fees=[fee];
@@ -7560,7 +7560,7 @@ setInterval(dayCheck,60000);document.addEventListener("visibilitychange",()=>{if
 {const _c=closeSheet;closeSheet=function(){_c();if(UI.dayStale){UI.dayStale=0;setTimeout(render,0)}}}
 
 /* 3 · new version available */
-const APP_BUILD="0483f479c452";
+const APP_BUILD="0475e2545d8a";
 let VER={seen:0,shown:0};
 function verCheck(force){if(typeof LIVE==="undefined"||!LIVE||APP_BUILD.indexOf("_")===0||VER.shown)return;const t=Date.now();if(!force&&t-VER.seen<10*60000)return;VER.seen=t;
  fetch("index.html?vc="+t,{cache:"no-store"}).then(r=>r.ok?r.text():"").then(h=>{const m=h.match(/const APP_BUILD="([0-9a-f]{8,})"/);if(m&&m[1]!==APP_BUILD)verNew()}).catch(()=>{})}
@@ -9713,6 +9713,86 @@ if(typeof VIEW_ACTS!=="undefined")["bio-list","biol-print","biol-xl"].forEach(k=
 /* ---------- Settings: where the panel goes ---------- */
 {const _p=stRotOffPanel;stRotOffPanel=function(){return _p()+bioPeoplePanel()}}
 {const g=ST_GROUPS.find(x=>x[0]==="bio");if(g&&!g[3].includes("set-biopeople"))g[3].push("set-biopeople")}
+/* =====================================================================
+   V78 · CONTACTS FOR THE PHONE
+   Download WhatsApp numbers as one contacts file (.vcf) that the office
+   phone imports in one step, so messages do not go to unknown numbers
+   (WhatsApp blocks phones that message many unknown numbers).
+   Groups: PGTs (specialty, where now), supervisors and faculty, the DME&T
+   team, rotating trainees, observers and workshop participants (people from
+   other hospitals too). Each number once, labelled "Name (PGT Cardiology)".
+   "Only people not downloaded before": every download is kept in DB.vcf
+   (numbers only) so the next file has only new people; past downloads can
+   be downloaded again.
+   Also: the online observership form has "Other" in the department list
+   (a rep in build.py; the typed name is saved as the department).
+   ===================================================================== */
+if(typeof ARR_COLLS!=="undefined"&&!ARR_COLLS.includes("vcf"))ARR_COLLS.push("vcf");
+const vcfList=()=>{if(!DB.vcf)DB.vcf=[];return DB.vcf};
+const vcfDone=()=>{const s=new Set();vcfList().forEach(r=>(r.nums||[]).forEach(n=>s.add(n)));return s};
+const VCF_GROUPS=[["pgt","PGTs"],["fac","Supervisors and faculty"],["team","DME&T team"],["rot","Rotating trainees"],["obs","Observers"],["ws","Workshop participants"]];
+UI.vcf={g:{pgt:1,fac:1,team:1,rot:1,obs:1,ws:1},spec:"",where:"all",ws:"",cur:false,newOnly:true};
+const vcfClean=n=>String(n||"").replace(/^Other:\s*/,"").replace(/^((dr|prof|mr|mrs|ms|miss)\.?\s+)+/i,"").replace(/\s+/g," ").trim();
+const vcfShort=s=>{s=vcfClean(s);return s.length>32?s.slice(0,31).trim()+"…":s};
+const vcfBtn=(pre,l)=>typeof isViewer==="function"&&isViewer()?"":`<button class="btn small" data-act="vcf-open" data-pre="${esc(pre)}">${l||"Contacts for phone"}</button>`;
+
+/* everyone in the chosen groups, one entry per usable number (first group wins) */
+function vcfPool(F){F=F||UI.vcf;const out=[],seen=new Map(),no=[];
+ const add=(grp,mobile,name,label,note)=>{name=vcfClean(name);if(!name)return;const num=waNum(mobile);if(!num){no.push({grp,name});return}
+  if(seen.has(num))return;const e={grp,num,name,label:label.replace(/\s+/g," ").trim(),note:note||""};seen.set(num,e);out.push(e)};
+ const G=F.g||{};
+ if(G.pgt)verified().filter(p=>{const c=CUR.get(p.id)||{};if(!c.active||(F.spec&&p.spec!==F.spec))return false;if(F.where==="all"||typeof bioWhereNow!=="function")return true;
+   const w=bioWhereNow(p);return F.where==="ric"?w==="At RIC":F.where==="rot"?w.startsWith("On rotation"):F.where==="leave"?w==="On leave":F.where.startsWith("site:")?w===F.where.slice(5):true})
+  .forEach(p=>add("pgt",p.mobile||p.mobile2,p.name,"PGT "+(p.spec||""),[p.code,p.program].filter(Boolean).join(" · ")));
+ if(G.fac)(DB.faculty||[]).filter(f=>f.active!==false).forEach(f=>add("fac",f.mobile,f.name,(f.cpsp||f.uhs?"Supervisor ":"Faculty ")+(f.spec||""),[f.desig,f.spec].filter(Boolean).join(" · ")));
+ if(G.team)(DB.staff||[]).forEach(s=>add("team",s.mobile,s.name,"DME&T",s.role||""));
+ const vis=typeof visList==="function"?visList():[],now=v=>{if(!F.cur)return true;if(v.closed)return false;const s=v.start?rotState(v):"Applied";return s==="Current"||s==="Upcoming"||s==="Applied"};
+ if(G.rot)vis.filter(v=>v.kind!=="obs"&&now(v)).forEach(v=>add("rot",v.mobile,v.name,"Rotation"+(v.inst?", "+vcfShort(v.inst):""),[v.unit,v.start&&v.end?fd(v.start)+" to "+fd(v.end):""].filter(Boolean).join(" · ")));
+ if(G.obs)vis.filter(v=>v.kind==="obs"&&now(v)).forEach(v=>add("obs",v.mobile,v.name,"Observer",[v.unit,v.inst].filter(Boolean).join(" · ")));
+ if(G.ws)(DB.workshops||[]).filter(w=>!F.ws||w.id===F.ws).forEach(w=>regsOf(w).filter(r=>r.status!=="Cancelled").forEach(r=>{const a=r.a||{};
+  add("ws",a.mobile,a.name,"Workshop",[w.title,typeof regWhere==="function"?regWhere(r):""].filter(Boolean).join(" · "))}));
+ return{list:out,no}}
+const vcEsc=s=>String(s||"").replace(/\\/g,"\\\\").replace(/\r?\n/g,"\\n").replace(/([,;])/g,"\\$1");
+const vcfCard=e=>{const full=`${e.name} (${e.label})`;return["BEGIN:VCARD","VERSION:3.0",`N:;${vcEsc(full)};;;`,`FN:${vcEsc(full)}`,"ORG:RIC DME&T",`TEL;TYPE=CELL:+${e.num}`,e.note?`NOTE:${vcEsc(e.note)}`:"","END:VCARD"].filter(Boolean).join("\r\n")};
+const vcfFile=L=>L.map(vcfCard).join("\r\n")+"\r\n";
+
+function vcfBody(){const F=UI.vcf,P=vcfPool(F),done=vcfDone(),L=F.newOnly?P.list.filter(e=>!done.has(e.num)):P.list,old=P.list.length-L.length;
+ const sites=typeof bioWhereNow==="function"?[...new Set(verified().map(bioWhereNow).filter(w=>w.startsWith("On rotation")))].sort():[];
+ const W=(DB.workshops||[]).filter(w=>regsOf(w).length).sort((a,b)=>(b.date||"")>(a.date||"")?1:-1);const lab=Object.fromEntries(VCF_GROUPS);
+ const past=vcfList().slice().sort((a,b)=>(b.at||"")>(a.at||"")?1:-1).slice(0,8);
+ return`<fieldset class="pfsec" style="min-width:0"><legend>Who to include</legend><div class="grid2">${VCF_GROUPS.map(([k,l])=>`<label class="check2"><input type="checkbox" data-vcf="g:${k}" ${F.g[k]?"checked":""}> ${l}</label>`).join("")}</div>
+  ${F.g.pgt?`<div class="grid2"><label class="f">PGTs: specialty<select data-vcf="spec">${opt([["","All specialties"],...specNames(1).map(s=>[s,s])],F.spec)}</select></label>
+   <label class="f">PGTs: where now<select data-vcf="where">${opt([["all","Everyone"],["ric","At RIC"],["rot","On rotation (any hospital)"],...sites.map(s=>["site:"+s,s]),["leave","On leave"]],F.where)}</select></label></div>`:""}
+  ${F.g.ws?`<label class="f">Workshop<select data-vcf="ws">${opt([["","All workshops"],...W.map(w=>[w.id,w.title+(w.date?" · "+fd(w.date):"")])],F.ws)}</select></label>`:""}
+  ${F.g.rot||F.g.obs?`<label class="check2"><input type="checkbox" data-vcf="cur" ${F.cur?"checked":""}> Rotating trainees and observers: only current, upcoming and new applicants</label>`:""}
+  <label class="check2"><input type="checkbox" data-vcf="newOnly" ${F.newOnly?"checked":""}> Only people not downloaded before</label></fieldset>
+ <div class="flag ${L.length?"info":"ok"}" id="vcf-sum">${L.length?`<b>${L.length}</b> contact${L.length===1?"":"s"} in the file`:"Nobody new to download"}${old&&F.newOnly?` · ${old} downloaded before, left out`:""}${P.no.length?` · ${P.no.length} without a usable mobile number`:""}</div>
+ <div class="actions" style="justify-content:flex-start"><button type="button" class="btn primary" data-act="vcf-dl" ${L.length?"":"disabled"}>Download ${L.length||""} contact${L.length===1?"":"s"}</button></div>
+ <p class="subt" style="margin:0">Send the file to the office phone (WhatsApp it to yourself, email or cable), then open it. <b>Android:</b> tap the file → Contacts → Import. <b>iPhone:</b> tap the file → Add all contacts. Delete the file after importing: it has personal numbers.</p>
+ ${L.length?`<div class="tblwrap" style="max-height:300px;overflow:auto"><table id="vcf-tbl"><thead><tr><th>Saved as</th><th>Number</th><th>Group</th></tr></thead><tbody>${L.map(e=>`<tr><td>${esc(e.name)} <span class="subt">(${esc(e.label)})</span></td><td class="code">+${e.num}</td><td>${esc(lab[e.grp])}</td></tr>`).join("")}</tbody></table></div>`:""}
+ ${past.length?`<details><summary>Past downloads (${vcfList().length})</summary><div class="tblwrap"><table><tbody>${past.map(r=>`<tr><td>${esc(r.at?fd(dDay(r.at)):"")}<div class="subt">${esc(r.by||"")}</div></td><td>${r.n||(r.nums||[]).length} contacts<div class="subt">${esc(r.what||"")}</div></td><td><button type="button" class="btn link" data-act="vcf-again" data-id="${esc(r.id)}">Download again</button></td></tr>`).join("")}</tbody></table></div></details>`:""}`}
+function vcfWhat(){const F=UI.vcf,lab=Object.fromEntries(VCF_GROUPS),W=F.ws&&(DB.workshops||[]).find(w=>w.id===F.ws);
+ return VCF_GROUPS.filter(([k])=>F.g[k]).map(([k])=>k==="pgt"&&(F.spec||F.where!=="all")?`PGTs (${[F.spec,F.where==="all"?"":F.where==="ric"?"at RIC":F.where==="rot"?"on rotation":F.where==="leave"?"on leave":F.where.slice(5)].filter(Boolean).join(", ")})`:k==="ws"&&W?"Workshop: "+W.title:lab[k]).join(", ")}
+function sheetContacts(pre){const F=UI.vcf;if(pre&&pre!=="all"){const[k,id]=String(pre).split(":");F.g=Object.fromEntries(VCF_GROUPS.map(([g])=>[g,g===k?1:0]));F.ws=k==="ws"?id||"":"";F.spec="";F.where="all"}
+ else if(pre==="all"){F.g=Object.fromEntries(VCF_GROUPS.map(([g])=>[g,1]));F.ws=""}
+ F.newOnly=true;openSheet("Contacts for phone",`<div id="vcf-body" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0">${vcfBody()}</div>`,()=>true,"Done")}
+const vcfRedraw=()=>{const b=document.getElementById("vcf-body");if(b)b.innerHTML=vcfBody()};
+async function vcfSave(L,what,rec){if(!DL){toast("Downloads are not available in this view");return false}
+ try{await DL.save({filename:`RIC DMET contacts ${iso(TODAY)}${L.length?" ("+L.length+")":""}.vcf`,data:new Blob([vcfFile(L)],{type:"text/vcard"})})}catch(x){if(x?.code!=="declined")toast("Could not save the file");return false}
+ if(!rec){vcfList().push({id:"vcf"+Date.now().toString(36),at:new Date().toISOString(),by:ME,n:L.length,what,nums:L.map(e=>e.num)});log(`Contacts for phone downloaded: ${L.length} (${what})`);persist()}
+ toast(`${L.length} contact${L.length===1?"":"s"} saved`);return true}
+document.addEventListener("change",e=>{const t=e.target;if(!t.dataset||t.dataset.vcf==null||!DB)return;const k=t.dataset.vcf,F=UI.vcf;
+ if(k.startsWith("g:"))F.g={...F.g,[k.slice(2)]:t.checked?1:0};else F[k]=t.type==="checkbox"?t.checked:t.value;vcfRedraw()});
+document.addEventListener("click",async e=>{const b=e.target.closest('[data-act="vcf-open"],[data-act="vcf-dl"],[data-act="vcf-again"]');if(!b||!DB)return;const a=b.dataset.act;
+ if(a==="vcf-open"){e.preventDefault();e.stopImmediatePropagation();return sheetContacts(b.dataset.pre)}
+ e.preventDefault();e.stopImmediatePropagation();
+ if(a==="vcf-dl"){const F=UI.vcf,done=vcfDone(),L=vcfPool(F).list.filter(x=>!F.newOnly||!done.has(x.num));if(!L.length)return;b.disabled=true;await vcfSave(L,vcfWhat());vcfRedraw();return}
+ if(a==="vcf-again"){const r=vcfList().find(x=>x.id===b.dataset.id);if(!r)return;const want=new Set(r.nums||[]),all=vcfPool({g:Object.fromEntries(VCF_GROUPS.map(([g])=>[g,1])),spec:"",where:"all",ws:"",cur:false}).list;
+  const L=all.filter(x=>want.has(x.num));if(!L.length){toast("None of these numbers is in the records now");return}await vcfSave(L,r.what,r);return}},true);
+
+/* observership form: "Other" department, typed in */
+document.addEventListener("change",e=>{const t=e.target;if(t.name!=="unit"||t.tagName!=="SELECT"||!t.closest("#obsform"))return;const o=t.form.querySelector('[name="unitOther"]');if(!o)return;
+ const on=t.value==="__other";o.style.display=on?"":"none";if(on)o.focus()});
 
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{
