@@ -1421,7 +1421,7 @@ function vWs(){
     <div class="qrbox">${qrSvg(fbLink(w),4)}</div>
     <div class="toolbar"><input id="fbsrc" readonly value="${fbLink(w)}" class="linkbox"><button class="btn small" data-act="ws-copyfb">Copy</button></div>
     <div class="actions"><button class="btn ${w.fbOpen?"":"primary"}" data-act="ws-fbtoggle">${w.fbOpen?"Close form":"Open form for responses"}</button><button class="btn" data-act="ws-qrbig">Show QR full screen</button><a class="btn" href="#fbedit-${w.id}">Edit form</a><a class="btn" href="#fb-${w.id}">Fill as participant</a></div>
-    <p class="code" style="margin:0">${w.fbOpen?'<span class="pill p-ric">Accepting responses</span>':'<span class="pill p-done">Closed</span>'} · ${(w.fbResp||[]).length} responses${w.reg.attended?` from ${w.reg.attended} attendees`:""} · ${w.fbq.length} questions. Anonymous; responses go straight into this workshop.</p></div>
+    <p class="code" style="margin:0">${w.fbOpen?'<span class="pill p-ric">Accepting responses</span>':'<span class="pill p-done">Closed</span>'} · ${(w.fbResp||[]).length} responses${w.reg.attended?` from ${w.reg.attended} attendees`:""} · ${w.fbq.length} questions. Anonymous; responses go straight into this workshop.</p>${fbWhoHtml(w)}</div>
    <div class="panel"><h3>Details</h3><dl class="kv"><dt>Date</dt><dd>${fd(w.date)}</dd><dt>Venue</dt><dd>${esc(w.venue)||"—"}</dd><dt>Format</dt><dd>${esc(w.format)||"—"}</dd><dt>Course director</dt><dd>${esc(w.director||w.focal)||"—"}</dd><dt>Seats</dt><dd>${w.seats??"—"}</dd><dt>Fee</dt><dd>${w.fee==null?"—":w.fee?money(w.fee):"Free"}</dd>${w.notes?`<dt>Notes</dt><dd>${esc(w.notes)}</dd>`:""}</dl></div>
    <div class="panel"><h3>Participants</h3>${w.stage>=4?`<dl class="kv"><dt>Registered</dt><dd>${w.reg.registered}${w.seats?" / "+w.seats:""}</dd><dt>Paid</dt><dd>${w.reg.paid}</dd><dt>Attended</dt><dd>${w.stage>=5?w.reg.attended:"—"}</dd><dt>Certificates</dt><dd>${w.certs}</dd></dl>`:`<p class="code" style="margin:0">Opens at stage 5, Registration open.</p>`}</div>
    <div class="panel flush"><h3>Income and expenses</h3><div class="tblwrap"><table><tbody>
@@ -1750,7 +1750,7 @@ const EXPORTS={
  workshops:()=>({file:`RIC workshops ${iso(TODAY)}`,sheets:[sheetFrom("Workshops",LAST.workshops.map(w=>{const F=fin(w),S=fbSummary(w);return{"Month":mLabel(w.month),"Date":w.date||"","Workshop":w.title,"Department":w.dept,"Focal person":w.focal,"Course director":w.director||w.focal,"Stage":STAGES[w.stage],"Seats":w.seats??"","Fee":w.fee??"","Registered":w.reg.registered,"Paid":w.reg.paid,"Attended":w.reg.attended,"Feedback responses":S?S.n:0,"Overall rating":S&&S.overall!=null?+S.overall.toFixed(2):"","Total income":F.totalIn,"Total expenses":F.totalOut,"Net income":F.net,"Course director share":F.dir,"DME&T fund":F.dme}}))]}),
  tasks:()=>({file:`DME&T tasks ${iso(TODAY)}`,sheets:[sheetFrom("Tasks",LAST.tasks.map(t=>({"Task":t.title,"Assigned to":t.assignee,"Due":t.due,"Priority":t.priority,"Status":t.status,"Progress %":tProg(t),"Overdue":tOverdue(t)?"Yes":"","Linked to":linkLabel(t.link),"Created":t.created,"Done on":t.doneAt||""})))]}),
  audit:()=>({file:`DME&T audit log ${iso(TODAY)}`,sheets:[sheetFrom("Audit log",DB.audit.map(a=>({"When":new Date(a.at).toLocaleString("en-GB"),"Who":a.by,"Change":a.what})))]}),
- ws:id=>{const w=DB.workshops.find(x=>x.id===id),F=fin(w),fb=w.fb||defFb();const resp=(w.fbResp||[]).map(r=>{const o={"Submitted":new Date(r.at).toLocaleString("en-GB"),"Role":r.role,"Institution":r.inst||""};fb.items.forEach(i=>o[i.l]=r.r?.[i.k]??"");if(fb.conf){o["Confidence before"]=r.pre??"";o["Confidence after"]=r.post??""}if(fb.rec)o["Would recommend"]=r.rec||"";fb.open.forEach(q=>o[q.l]=r[q.k]||"");return o});
+ ws:id=>{const w=DB.workshops.find(x=>x.id===id),F=fin(w),fb=w.fb||defFb();const resp=(w.fbResp||[]).map(r=>{const o={"Submitted":fbAtTxt(r.at),"Role":r.role,"Institution":r.inst||""};fb.items.forEach(i=>o[i.l]=r.r?.[i.k]??"");if(fb.conf){o["Confidence before"]=r.pre??"";o["Confidence after"]=r.post??""}if(fb.rec)o["Would recommend"]=r.rec||"";fb.open.forEach(q=>o[q.l]=r[q.k]||"");return o});
   const finRows=[["Item","Category","Amount (PKR)"],["Registration fees","Income",F.fees],...(w.incomes||[]).map(x=>[x.source+(x.note?" · "+x.note:""),"Income",x.amount]),["Total income","",F.totalIn],...w.expenses.map(e=>[e.item||e.cat,e.cat,-e.amount]),["Total expenses","",-F.totalOut],["Net income","",F.net],[`Course director (${F.share}%)`,"",F.dir],[`DME&T fund (${100-F.share}%)`,"",F.dme]];
   return{file:`${w.title} ${w.date||w.month}`,sheets:[{name:"Report",rows:reportText(w,F,fbSummary(w)).split("\n").map(l=>[l])},{name:"Finance",rows:finRows},sheetFrom("Feedback responses",resp)]}},
  exam:id=>{const x=DB.exams.find(e=>e.id===id);return{file:`${x.title} ${x.session}`,sheets:[sheetFrom("Results",exCands(x).map(p=>{const m=x.marks[p.id],ab=x.absent[p.id];return{"Roll no.":x.roll?.[p.id]||"","PGT ID":p.code,"Name":"Dr. "+p.name,"Programme":p.program,"Specialty":p.spec,"Year at RIC (at exam)":examYear(x,p)?"Year "+examYear(x,p):ricLabel(p),"Marks %":ab?"":m??"","Result":ab?"Absent":m==null?"":m>=x.passMark?"Pass":"Fail"}})),sheetFrom("By specialty",exSpecs(x).map(s=>{const st=exStats(x,s);return{"Specialty":s,"Candidates":st.n,"Sat":st.sat,"Absent":st.abs,"Mean %":st.mean==null?"":+st.mean.toFixed(1),"Highest %":st.max??"","Pass rate %":st.rate??"","Focal person":x.papers[s]?.focal||"","Questions received":x.papers[s]?.recv?"Yes":"No","No. of MCQs":x.papers[s]?.mcqs??"","Answer key":x.papers[s]?.key?"Yes":"No","Moderated":x.papers[s]?.mod?"Yes":"No","Final":x.papers[s]?.final?"Yes":"No"}}))]}},
@@ -2338,7 +2338,7 @@ function reportDoc(w,F,S){const pct=w.reg.registered?Math.round(w.reg.attended/w
   <tr><td>Course director · ${esc(w.director||w.focal)||"—"} (${F.share}%)</td><td class="num"><b>${money(F.dir)}</b></td></tr><tr><td>DME&T fund (${100-F.share}%)</td><td class="num"><b>${money(F.dme)}</b></td></tr></tbody></table></div>
  <p class="subt" style="margin:0">Prepared by ${SELF}, Director of Medical Education and Training</p></article>`}
 EXPORTS.ws=id=>{const w=DB.workshops.find(x=>x.id===id),F=fin(w);
- const resp=(w.fbResp||[]).map(r=>{const o={"Submitted":new Date(r.at).toLocaleString("en-GB")};w.fbq.forEach(q=>o[q.t]=qText(q,r.a?.[q.k]));return o});
+ const resp=(w.fbResp||[]).map(r=>{const o={"Submitted":fbAtTxt(r.at)};w.fbq.forEach(q=>o[q.t]=qText(q,r.a?.[q.k]));return o});
  const finRows=[["Item","Category","Amount (PKR)"],["Registration fees","Income",F.fees],...(w.incomes||[]).map(x=>[x.source+(x.note?" · "+x.note:""),"Income",x.amount]),["Total income","",F.totalIn],...w.expenses.map(e=>[e.item||e.cat,e.cat,-e.amount]),["Total expenses","",-F.totalOut],["Net income","",F.net],[`Course director (${F.share}%)`,"",F.dir],[`DME&T fund (${100-F.share}%)`,"",F.dme]];
  const prop=w.proposal?[["Field","Proposed","Affirmed by DME&T"],...w.pfq.map(q=>[q.t,qText(q,w.proposal.submitted.values[q.k]),qText(q,w.proposal.final[q.k])])]:[["No proposal submitted"]];
  return{file:`${w.title} ${w.date||w.month}`,sheets:[{name:"Report",rows:reportText(w,F,fbSummary(w)).split("\n").map(l=>[l])},{name:"Finance",rows:finRows},sheetFrom("Feedback responses",resp),{name:"Proposal",rows:prop}]}};
@@ -2350,7 +2350,7 @@ function vFb(){const w=DB.workshops.find(x=>x.id===route.id);if(!w)return`<div c
  const back=`<div class="flag info">Participant view. This is what people see after scanning the QR code. <a href="#ws-${w.id}">Back to the workshop</a></div>`;
  if(UI.fbDone===w.id)return back+`<div class="panel fbform"><h2>Thank you</h2><p>Your feedback for <b>${esc(w.title)}</b> has been recorded.</p><div class="actions"><button class="btn" data-act="fb-again">Submit another response (testing)</button><a class="btn" href="#ws-${w.id}">See the summary</a></div></div>`;
  if(!w.fbOpen)return back+`<div class="panel fbform"><h2>${esc(w.title)}</h2><p>This feedback form is closed. Open it from the workshop page to accept responses.</p></div>`;
- return back+`<form class="panel fbform" id="fbform" novalidate>${formHead(w,w.title,`${fd(w.date)} · Workshop feedback · anonymous`)}${formHtml(w.fbq,{},"fb-",false)}<div class="err" id="fberr" role="alert"></div><button class="btn primary" type="button" data-act="fb-submit" style="justify-self:start">Submit feedback</button></form>`}
+ return back+`<form class="panel fbform" id="fbform" novalidate>${formHead(w,w.title,`${fd(w.date)} · Workshop feedback · anonymous`)}${formHtml(w.fbq,{},"fb-",false)}${fbWhoField(w)}<div class="err" id="fberr" role="alert"></div><button class="btn primary" type="button" data-act="fb-submit" style="justify-self:start">Submit feedback</button></form>`}
 function submitFb(){const w=DB.workshops.find(x=>x.id===route.id),fm=document.getElementById("fbform");const{vals,missing}=formRead(fm,w.fbq,"fb-");
  if(missing.length){document.getElementById("fberr").textContent="Please answer: "+missing.map(q=>q.t).join("; ");return}
  w.fbResp.push({at:new Date().toISOString(),a:vals});persist();UI.fbDone=w.id;render();window.scrollTo(0,0)}
@@ -3363,7 +3363,7 @@ function pubRender(done){const w=PUB.w,k=PUB.kind;const head=(t,s)=>formHead(w,t
    <div class="err" id="rgerr" role="alert"></div><button class="btn primary" type="button" data-act="pub-reg" style="justify-self:start">${full?"Join the waiting list":"Register"}</button></form>`)}
  if(k==="fb"){if(done)return pubShell(`<div class="panel fbform"><h2>Thank you</h2><p>Your feedback for <b>${esc(w.title)}</b> has been recorded.</p></div>`);
   if(!w.fbOpen)return pubShell(`<div class="panel fbform">${head(w.title,"Workshop feedback")}<p>This feedback form is closed.</p></div>`);
-  return pubShell(`<form class="panel fbform" id="fbform" novalidate>${head(w.title,`${w.date?fd(w.date):""} · Workshop feedback · anonymous`)}${formHtml(w.fbq,{},"fb-",false)}<div class="err" id="fberr" role="alert"></div><button class="btn primary" type="button" data-act="pub-fb" style="justify-self:start">Submit feedback</button></form>`)}
+  return pubShell(`<form class="panel fbform" id="fbform" novalidate>${head(w.title,`${w.date?fd(w.date):""} · Workshop feedback · anonymous`)}${formHtml(w.fbq,{},"fb-",false)}${fbWhoField(w)}<div class="err" id="fberr" role="alert"></div><button class="btn primary" type="button" data-act="pub-fb" style="justify-self:start">Submit feedback</button></form>`)}
  if(k==="prop"){if(done)return pubShell(`<div class="panel fbform"><h2>Proposal submitted</h2><p>The DME&T office has received the proposal for <b>${esc(w.title)}</b>. They will review it and confirm the final details.</p></div>`);
   if(w.stage>=3)return pubShell(`<div class="panel fbform">${head(w.title,"Workshop proposal")}<p>This proposal has been approved. Contact the DME&T office for any change.</p></div>`);
   const fnames=DB.faculty.map(facName);const pre={title:w.title,dept:w.dept,focal:fnames.includes(w.focal)?w.focal:"",director:fnames.includes(w.director)?w.director:""};
@@ -7560,7 +7560,7 @@ setInterval(dayCheck,60000);document.addEventListener("visibilitychange",()=>{if
 {const _c=closeSheet;closeSheet=function(){_c();if(UI.dayStale){UI.dayStale=0;setTimeout(render,0)}}}
 
 /* 3 · new version available */
-const APP_BUILD="0475e2545d8a";
+const APP_BUILD="bb9985a9dca3";
 let VER={seen:0,shown:0};
 function verCheck(force){if(typeof LIVE==="undefined"||!LIVE||APP_BUILD.indexOf("_")===0||VER.shown)return;const t=Date.now();if(!force&&t-VER.seen<10*60000)return;VER.seen=t;
  fetch("index.html?vc="+t,{cache:"no-store"}).then(r=>r.ok?r.text():"").then(h=>{const m=h.match(/const APP_BUILD="([0-9a-f]{8,})"/);if(m&&m[1]!==APP_BUILD)verNew()}).catch(()=>{})}
@@ -9793,6 +9793,58 @@ document.addEventListener("click",async e=>{const b=e.target.closest('[data-act=
 /* observership form: "Other" department, typed in */
 document.addEventListener("change",e=>{const t=e.target;if(t.name!=="unit"||t.tagName!=="SELECT"||!t.closest("#obsform"))return;const o=t.form.querySelector('[name="unitOther"]');if(!o)return;
  const on=t.value==="__other";o.style.display=on?"":"none";if(on)o.focus()});
+/* =====================================================================
+   V79 · WORKSHOP FEEDBACK: WHO HAS SENT IT (answers stay anonymous)
+   When a workshop has registrations with mobile numbers, the feedback form
+   asks for the number the participant registered with. The matching
+   registration gets a tick (r.fbDone, no time) and the answers are saved
+   without the number or name, with the date only (sql/16_ws_fb_who.sql,
+   dme_submit_fb2), so nobody can tell who gave which answers. One response
+   per registered number; a number not on the list can send anyway.
+   Staff see "Who has sent feedback" on the workshop page: X of Y, those who
+   have not (WhatsApp them the link), and can mark feedback given on paper
+   (r.fbPaper). Until 16 is run, the public form works as before.
+   ===================================================================== */
+let FBTRACK=null;
+const fbNorm=v=>{const d=String(v||"").replace(/\D/g,"");return/^03\d{9}$/.test(d)?d:/^923\d{9}$/.test(d)?"0"+d.slice(2):/^00923\d{9}$/.test(d)?"0"+d.slice(4):/^3\d{9}$/.test(d)?"0"+d:""};
+const fbAtTxt=a=>/^\d{4}-\d{2}-\d{2}$/.test(a||"")?fd(a):a?new Date(a).toLocaleString("en-GB"):"";
+const fbTrackLocal=w=>regsOf(w).some(r=>r.status!=="Cancelled"&&fbNorm(r.a?.mobile));
+const fbTracked=w=>PUB&&PUB.w===w?FBTRACK===w.id:fbTrackLocal(w);
+const fbWhoField=w=>fbTracked(w)?`<fieldset class="pfsec" id="fbwho"><legend>Your mobile number</legend><p class="qd" style="margin:0">The number you registered with. It is used only to tick your name off the list of people who have sent feedback. Your answers are not linked to you.</p><div class="q"><div class="qt"><span class="req">Mobile number</span></div><input name="fb-whomob" type="tel" inputmode="numeric" autocomplete="tel" placeholder="03xx-xxxxxxx"></div></fieldset>`:"";
+/* the public page asks the database whether to show the box (dme_fb_track; missing before 16 is run → as before) */
+{const _p=publicPage;publicPage=async function(kind,id){FBTRACK=null;if(kind==="fb"){try{const r=await SYNC.sb.rpc("dme_fb_track",{p_id:id});if(r&&!r.error&&r.data===true)FBTRACK=id}catch(e){}}return _p.apply(this,arguments)}}
+/* the same rules in the app's own "Fill as participant" view and the prototype */
+function fbLocal(w,vals,m,force){if(!w.fbOpen)return{error:"closed"};const R=regsOf(w),r=m?R.find(x=>x.status!=="Cancelled"&&fbNorm(x.a?.mobile)===m):null;
+ if(r&&r.fbDone)return{error:"already"};if(!r&&!force)return{error:"not_listed"};if(r)r.fbDone=true;(w.fbResp=w.fbResp||[]).push({at:iso(TODAY),a:vals});persist();return{ok:true}}
+document.addEventListener("click",async e=>{const b=e.target.closest('[data-act="pub-fb"],[data-act="fb-submit"]');if(!b)return;const fm=document.getElementById("fbform"),mi=fm&&fm.querySelector('[name="fb-whomob"]');if(!mi)return;
+ e.preventDefault();e.stopImmediatePropagation();const pub=b.dataset.act==="pub-fb",w=pub?PUB.w:DB.workshops.find(x=>x.id===route.id),er=document.getElementById("fberr");if(!w)return;
+ const{vals,missing}=formRead(fm,w.fbq,"fb-");if(missing.length){er.textContent="Please answer: "+missing.map(q=>q.t).join("; ");return}
+ const m=fbNorm(mi.value);if(!m){er.textContent="Enter the mobile number you registered with, as 03xx-xxxxxxx.";mi.focus();return}
+ const force=b.dataset.force===m;let res;
+ if(pub){b.disabled=true;const l=b.textContent;b.textContent="Sending…";try{const{data,error}=await SYNC.sb.rpc("dme_submit_fb2",{p_id:w.id,p_answers:vals,p_mobile:m,p_force:force});res=error||!data?{error:"net"}:data}catch(x){res={error:"net"}}b.disabled=false;b.textContent=l}
+ else res=fbLocal(w,vals,m,force);
+ if(res.error==="not_listed"){b.dataset.force=m;er.textContent="This number is not on the registration list. Check it, or press Submit again to send your feedback anyway.";return}
+ if(res.error){er.textContent={already:"Feedback from this number has already been received. Thank you.",closed:"This feedback form has closed.",bad_mobile:"Enter the mobile number you registered with, as 03xx-xxxxxxx."}[res.error]||"Could not send. Check the connection and try again.";return}
+ if(pub){pubRender({ok:1});window.scrollTo(0,0);return}UI.fbDone=w.id;render();window.scrollTo(0,0)},true);
+
+/* staff: who has sent feedback */
+const fbExpected=w=>regsOf(w).filter(r=>r.status==="Confirmed"&&(w.stage<5||r.present!==false));
+function fbWhoHtml(w){const R=fbExpected(w);if(!R.length||!fbTrackLocal(w))return"";const done=R.filter(r=>r.fbDone),left=R.filter(r=>!r.fbDone),can=!(typeof isViewer==="function"&&isViewer());
+ const nm=r=>esc(stripOther(r.a?.name||"")||"—");
+ return`<div id="fbwho-panel" style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px;min-width:0">
+  <div class="toolbar" style="justify-content:space-between"><b>Who has sent feedback</b><span class="pill ${left.length?"p-bad":"p-ric"}" id="fbwho-n">${done.length} of ${R.length}</span></div>
+  <p class="subt" style="margin:0">People enter the mobile number they registered with. Only a tick is saved against their name; their answers are not linked to them.</p>
+  ${left.length&&can?`<div class="actions"><button class="btn small primary" data-act="fbw-wa" data-id="${w.id}">WhatsApp the ${left.length} who have not</button></div>`:""}
+  ${left.length?`<details ${left.length<=15?"open":""}><summary>Not sent yet (${left.length})</summary><div class="tblwrap"><table id="fbwho-left"><tbody>${left.map(r=>`<tr><td>${nm(r)}<div class="subt">${esc(r.a?.mobile||"no mobile")}</div></td><td>${can?`<button class="btn link" data-act="fbw-paper" data-id="${w.id}" data-r="${esc(r.id)}">Given on paper</button>`:""}</td></tr>`).join("")}</tbody></table></div></details>`:`<div class="flag ok">Everyone has sent feedback.</div>`}
+  ${done.length?`<details><summary>Sent (${done.length})</summary><div class="tblwrap"><table id="fbwho-done"><tbody>${done.map(r=>`<tr><td>${nm(r)}${r.fbPaper?' <span class="subt">on paper</span>':""}</td><td>${r.fbPaper&&can?`<button class="btn link" data-act="fbw-unpaper" data-id="${w.id}" data-r="${esc(r.id)}">Undo</button>`:""}</td></tr>`).join("")}</tbody></table></div></details>`:""}</div>`}
+const fbAskText=w=>`Dear {name},\nThank you for attending ${w.title}. Please fill in the feedback form; it is anonymous:\n${fbLink(w)}\nEnter the mobile number you registered with, so we know you have sent it.\nDME&T office, RIC`;
+document.addEventListener("click",e=>{const b=e.target.closest('[data-act="fbw-wa"],[data-act="fbw-paper"],[data-act="fbw-unpaper"]');if(!b||!DB)return;e.preventDefault();e.stopImmediatePropagation();
+ const w=DB.workshops.find(x=>x.id===b.dataset.id);if(!w)return;const a=b.dataset.act;
+ if(a==="fbw-wa"){const L=fbExpected(w).filter(r=>!r.fbDone).map(r=>recReg(w,r));UI.msg.text=fbAskText(w);msgSet(L,"fbwho");toast(`${L.length} added to WhatsApp message`);return}
+ const r=regsOf(w).find(x=>x.id===b.dataset.r);if(!r)return;const n=stripOther(r.a?.name||"");
+ if(a==="fbw-paper"){r.fbDone=true;r.fbPaper=true;wlog(w,`Feedback given on paper: ${n}`)}
+ if(a==="fbw-unpaper"){delete r.fbDone;delete r.fbPaper;wlog(w,`Feedback on paper undone: ${n}`)}
+ persist();render()},true);
 
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{

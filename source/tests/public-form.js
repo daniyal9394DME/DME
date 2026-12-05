@@ -16,6 +16,8 @@ const {chromium}=require('playwright');
   if(m==='OPTIONS')return r.fulfill({status:200,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}});
   const H={'content-type':'application/json','access-control-allow-origin':'*'};
   if(u.pathname==='/rest/v1/rpc/dme_public_form'){const q=JSON.parse(r.request().postData());return r.fulfill({status:200,headers:H,body:sql(`select dme_public_form('${q.p_kind}','${q.p_id}')`)})}
+  if(u.pathname==='/rest/v1/rpc/dme_fb_track')return r.fulfill({status:200,headers:H,body:sql("select to_jsonb(dme_fb_track((:'p'::jsonb)->>'p_id'))",r.request().postData())});
+  if(u.pathname==='/rest/v1/rpc/dme_submit_fb2')return r.fulfill({status:200,headers:H,body:sql("select dme_submit_fb2(x->>'p_id',x->'p_answers',x->>'p_mobile',coalesce((x->>'p_force')::boolean,false)) from (select :'p'::jsonb x) s",r.request().postData())});
   if(u.pathname==='/rest/v1/rpc/dme_public_lists')return r.fulfill({status:200,headers:H,body:sql('select dme_public_lists()')||'{}'});
   if(u.pathname==='/rest/v1/rpc/dme_submit_obs'){sent=JSON.parse(r.request().postData()).p;return r.fulfill({status:200,headers:H,body:sql("select dme_submit_obs(:'p'::jsonb)",JSON.stringify(sent))})}
   if(u.pathname.startsWith('/storage/v1/object/dme-uploads/')){const k=decodeURIComponent(u.pathname.slice('/storage/v1/object/dme-uploads/'.length));uploads.push(k);return r.fulfill({status:200,headers:H,body:JSON.stringify({Key:'dme-uploads/'+k,Id:'x'})})}
@@ -58,5 +60,19 @@ const {chromium}=require('playwright');
  expect(/All 3 seats are filled/.test(await p.textContent('body'))&&!(await p.$('#rgform')),'workshop link: closed when full');
  wsrow({regClose:'2000-01-01T09:00'});await p.goto('file://'+site+'/index.html?reg=WTP');await p.waitForTimeout(2000);
  expect(/Registration closed on/.test(await p.textContent('body')),'workshop link: closed after the closing date');
+ /* workshop feedback: who has sent it (16_ws_fb_who.sql); answers stay anonymous */
+ wsrow({stage:5,fbOpen:true,fbq:[{k:'cm',t:'Comments',type:'para',req:true}],regs:[{id:'G1',at:'2026-01-01T00:00:00Z',status:'Confirmed',a:{name:'Hamza Tariq',mobile:'0321-1110003'}},{id:'G2',at:'2026-01-01T00:00:00Z',status:'Confirmed',a:{name:'Ayesha Noor',mobile:'03121110006'}}]});
+ await p.goto('file://'+site+'/index.html?fb=WTP');await p.waitForTimeout(2000);
+ expect(await p.isVisible('#fbform [name="fb-whomob"]'),'feedback form: asks for the registered mobile number');
+ await p.fill('#fbform [name="fb-cm"]','Very useful.');await p.fill('#fbform [name="fb-whomob"]','03009999999');await p.click('[data-act="pub-fb"]');await p.waitForTimeout(500);
+ expect(/not on the registration list/.test(await p.$eval('#fberr',e=>e.textContent)),'feedback: a number not on the list is questioned by the database');
+ await p.fill('#fbform [name="fb-whomob"]','03211110003');await p.click('[data-act="pub-fb"]');await p.waitForTimeout(800);
+ expect(/Thank you/.test(await p.textContent('main')),'feedback: a registered number is accepted');
+ const fw=JSON.parse(sql("select data from dme_records where coll='workshops' and id='WTP'"));
+ expect(fw.regs[0].fbDone===true&&!fw.regs[1].fbDone&&fw.fbResp.length===1&&/^\d{4}-\d{2}-\d{2}$/.test(fw.fbResp[0].at)&&!JSON.stringify(fw.fbResp).includes('1110003'),'feedback: registration ticked; answers saved with the date only and no number: '+JSON.stringify(fw.fbResp));
+ await p.goto('file://'+site+'/index.html?fb=WTP');await p.waitForTimeout(2000);await p.fill('#fbform [name="fb-cm"]','Again.');await p.fill('#fbform [name="fb-whomob"]','+923211110003');await p.click('[data-act="pub-fb"]');await p.waitForTimeout(800);
+ expect(/already been received/.test(await p.$eval('#fberr',e=>e.textContent)),'feedback: one response per registered number');
+ wsrow({stage:5,fbOpen:true,fbq:[{k:'cm',t:'Comments',type:'para',req:true}],regs:[]});await p.goto('file://'+site+'/index.html?fb=WTP');await p.waitForTimeout(2000);
+ expect(!(await p.$('#fbform [name="fb-whomob"]')),'feedback: no registrations, no mobile box (as before)');
  sql("delete from dme_records where coll='workshops' and id='WTP'");
  await b.close()})();
