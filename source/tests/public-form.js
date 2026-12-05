@@ -42,9 +42,13 @@ const {chromium}=require('playwright');
  expect(row&&row.attached===true&&row.docs.photo&&row.docs.letter&&row.docs.idcard&&!row.docs.degree&&row.fees[0].status==='unpaid'&&!row.fees[0].issued,'saved in the database: '+JSON.stringify(row&&{docs:Object.keys(row.docs),attached:row.attached,fee:row.fees[0]}));
  // not attached: degree instead
  await p.goto('file://'+site+'/index.html?obs=1');await p.waitForTimeout(2000);await fill({n:'Sara Malik',c:'3740512345988'});await p.selectOption('#obsform [name=attached]','0');
+ await p.selectOption('#obsform [name=unit]','__other');expect(await p.isVisible('#obsform [name=unitOther]'),'department "Other": a box to write it appears');
+ await p.click('[data-act="op-submit"]');await p.waitForTimeout(200);expect(/Write the name of the department/.test(await p.$eval('#operr',e=>e.textContent)),'"Other" needs the department written');
+ await p.fill('#obsform [name=unitOther]','Vascular Surgery');
  await p.click('[data-act="op-submit"]');await p.waitForTimeout(200);expect(/Attach your degree/.test(await p.$eval('#operr',e=>e.textContent)),'degree required when not attached');
  await p.setInputFiles('#obsform [name=degreeDoc]',FIX+'blank.jpg');await Promise.all([p.waitForEvent('download',{timeout:30000}),p.click('[data-act="op-submit"]')]);await p.waitForTimeout(500);
  const row2=JSON.parse(sql("select data from dme_records where coll='visitors' and data->>'cnic'='37405-1234598-8'")||'null');expect(row2&&row2.attached===false&&row2.docs.degree&&!row2.docs.letter,'not attached: degree saved');
+ expect(row2&&row2.unit==='Vascular Surgery','"Other" department saved as written: '+(row2&&row2.unit));
  /* workshop registration link: seats filled, closes when full, closing date (08_ws_reg_close.sql) */
  const wsrow=(extra)=>sql(`delete from dme_records where coll='workshops' and id='WTP';insert into dme_records(coll,id,ord,data) values('workshops','WTP',0,'${JSON.stringify({id:'WTP',title:'Test workshop',month:'2099-01',date:'2099-01-20',venue:'RIC',seats:3,fee:0,payMode:'free',regOpen:true,stage:4,rgq:[{id:'name',t:'Full name',type:'text',req:true}],regs:[],...extra})}'::jsonb)`);
  const conf=n=>Array.from({length:n},(_,i)=>({id:'R'+i,at:'2026-01-01T00:00:00Z',a:{name:'T'+i},status:'Confirmed'}));
