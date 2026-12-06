@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- Supabase settings live in config.js, next to this file -->
 <script src="config.js"></script>
+<script src="net.js"></script>
 <title>RIC PGT Registration</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Source+Sans+3:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -374,7 +375,17 @@ ${LIVE?"":`<div class="note warn">Prototype: nothing was sent. In the live versi
 /* ---------- live: lists from the DME&T database, submission to Supabase ---------- */
 let FORMC=null;const formClosed=()=>FORMC&&(FORMC.open===false||(FORMC.close&&FORMC.close<iso(new Date())));
 const SUPA=(window.DME_SUPABASE&&window.DME_SUPABASE.url&&window.DME_SUPABASE.anonKey)?window.DME_SUPABASE:null,LIVE=!!SUPA;let SB=null;
-function sbReady(){if(SB)return Promise.resolve(SB);return new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js";s.onload=()=>{SB=window.supabase.createClient(SUPA.url,SUPA.anonKey,{auth:{persistSession:false}});ok(SB)};s.onerror=()=>no(new Error("Could not connect"));document.head.append(s)})}
+/* second address (net.js) when the network blocks Supabase; same rules as the app (p80.js) */
+const RNET={via:"direct",ok:{}};
+async function regNetFetch(input,init){const D=String(SUPA.url).replace(/\/+$/,""),P=String(window.DME_PROXY||"").trim().replace(/\/+$/,""),raw=typeof input==="string"?input:input instanceof URL?input.href:null;
+ if(!P||P===D||!raw||!(raw.startsWith(D)||raw.startsWith(P)))return fetch(input,init);
+ try{if(Date.now()-(+localStorage.getItem("dme-net-proxy")||0)<3600e3)RNET.via="proxy"}catch(e){}
+ const path=raw.startsWith(D)?raw.slice(D.length):raw.slice(P.length),bases=RNET.via==="proxy"?[P,D]:[D,P];let last;
+ for(let i=0;i<2;i++){const b=bases[i],o={...(init||{})},c=new AbortController();let t=null,to=false;o.signal=c.signal;if(i===0&&!RNET.ok[b])t=setTimeout(()=>{to=true;c.abort()},7000);
+  try{const r=await fetch(b+path,o);clearTimeout(t);RNET.ok[b]=1;RNET.via=b===P?"proxy":"direct";try{if(b===P)localStorage.setItem("dme-net-proxy",String(Date.now()))}catch(e){}return r}
+  catch(e){clearTimeout(t);if(e&&e.name==="AbortError"&&!to)throw e;last=e}}
+ throw last}
+function sbReady(){if(SB)return Promise.resolve(SB);return new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js";s.onload=()=>{SB=window.supabase.createClient(SUPA.url,SUPA.anonKey,{auth:{persistSession:false},global:{fetch:regNetFetch}});ok(SB)};s.onerror=()=>no(new Error("Could not connect"));document.head.append(s)})}
 if(LIVE)sbReady().then(sb=>sb.rpc("dme_public_lists")).then(({data})=>{if(!data)return;
  if((data.specs||[]).length){const sp=data.specs.filter(x=>x.active!==false&&x.teaching!==false&&x.dur&&Object.keys(x.dur).length);if(sp.length){SPECS=sp.map(x=>x.name);DUR=Object.fromEntries(sp.map(x=>[x.name,Object.fromEntries(Object.entries(x.dur).filter(([k,v])=>+v>0).map(([k,v])=>[k,+v]))]))}}
  if((data.faculty||[]).length)SUP=data.faculty.filter(f=>f.c||f.u);
