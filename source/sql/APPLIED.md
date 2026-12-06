@@ -14,10 +14,10 @@ Never run `00_reset.sql` or `02_pilot_setup.sql` on the live database: they are 
 | 08_ws_reg_close.sql | Workshop registration: closing date, and the form closes when all seats are taken (unless a waiting list is chosen) | No |
 | 09_usage.sql | Storage usage in Settings (database and uploaded files, against the free-plan limits); sizes only | No |
 | 10_push.sql | Phone notifications: devices, what was sent, test messages; what is new for each person | Yes (Nov 2026; phone test worked) |
-| 11_forms_update.sql | Rotation form: movement order optional. Workshop form: PGTs at RIC must pick their name from the list. Repeats 05 and 08, so it can be run on its own | No |
-| 12_biometric.sql | Fingerprint attendance: punches from the machine (sent by the office computer's bridge with its key), machine names, bridge keys | No |
-| 13_bio_names.sql | Fingerprint machine: names from the app sent to the machine (bridge 1.1); Start over (delete punches received so far) | No |
-| 14_bio_people.sql | Fingerprint machine: staff and others on the numbers kept free (names sent to the machine); who has punched (to list PGTs not enrolled yet) | No |
+| 11_forms_update.sql | Rotation form: movement order optional. Workshop form: PGTs at RIC must pick their name from the list. Repeats 05 and 08, so it can be run on its own | Yes (Dec 2026) |
+| 12_biometric.sql | Fingerprint attendance: punches from the machine (sent by the office computer's bridge with its key), machine names, bridge keys | Yes (Dec 2026) |
+| 13_bio_names.sql | Fingerprint machine: names from the app sent to the machine (bridge 1.1); Start over (delete punches received so far) | Yes (Dec 2026) |
+| 14_bio_people.sql | Fingerprint machine: staff and others on the numbers kept free (names sent to the machine); who has punched (to list PGTs not enrolled yet) | Yes (Dec 2026) |
 | 15_bio_reset_fix.sql | Fix: "Start over" failed on Supabase (DELETE requires a WHERE clause) | Yes (Dec 2026) |
 | 16_ws_fb_who.sql | Workshop feedback: participants enter the mobile number they registered with, so the office sees who has sent feedback (answers stay anonymous) | Yes (Dec 2026) |
 
