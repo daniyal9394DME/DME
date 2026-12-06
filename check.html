@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DME&T Office · connection check</title>
-<script src="config.js"></script>
+<script src="config.js"></script><script src="net.js"></script>
 <style>
 body{font:15px/1.5 "Segoe UI",Roboto,Arial,sans-serif;background:#F3F5F8;color:#1F2933;margin:0;padding:24px 16px}
 .card{max-width:640px;margin:0 auto;background:#fff;border:1px solid #E1E6EC;border-top:3px solid #8A2D3B;border-radius:10px;padding:20px 22px}
@@ -29,11 +29,14 @@ function row(t){const li=document.createElement("li");li.innerHTML=`<b class="i 
  if(/^sb_secret_/i.test(key)||/service_role/.test((()=>{try{return atob(key.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))}catch(e){return""}})())){r(false,"This is the SECRET key. Replace it with the publishable (anon) key now, and in Supabase create a new secret key, because this one has been exposed.");return done(false)}
  r(true,key.slice(0,18)+"…");
  r=row("Supabase answers");let res;
- try{res=await fetch(url+"/rest/v1/rpc/dme_public_lists",{method:"POST",headers:{apikey:key,"Content-Type":"application/json",...(key.startsWith("eyJ")?{Authorization:"Bearer "+key}:{})},body:"{}"})}catch(e){r(false,"No answer from Supabase. Check the URL, the internet connection, and that the project is not paused (Supabase dashboard → Restore project).");return done(false)}
+ const P2=String(window.DME_PROXY||"").trim().replace(/\/+$/,""),ask=b=>fetch(b+"/rest/v1/rpc/dme_public_lists",{method:"POST",headers:{apikey:key,"Content-Type":"application/json",...(key.startsWith("eyJ")?{Authorization:"Bearer "+key}:{})},body:"{}"});let viaP=false;
+ try{res=await ask(url)}catch(e){if(!P2){r(false,"No answer from Supabase. Check the URL, the internet connection, and that the project is not paused (Supabase dashboard → Restore project).");return done(false)}
+  r(false,"No answer from Supabase on this network (it may be blocked here). Trying the second address…");r=row("Second address (net.js)");try{res=await ask(P2);viaP=true}catch(e2){r(false,"No answer from "+P2+" either. Check the internet connection and the Cloudflare forwarder.");return done(false)}r(true,P2+" works: the app will use it on this network.");r=row("Supabase answers through the second address")}
  if(res.status===401||res.status===403){const t=await res.text();r(false,"Supabase refused the key ("+res.status+"). Copy the publishable key again from Project Settings → API Keys. "+t.slice(0,140));return done(false)}
  if(res.status===404){r(true,"Connected.");r=row("Database set up (02_pilot_setup.sql)");r(false,"The DME&T functions are missing. In Supabase open SQL Editor → New query, paste all of 02_pilot_setup.sql and click Run.");return done(false)}
  if(!res.ok){r(false,"Unexpected answer "+res.status+": "+(await res.text()).slice(0,160));return done(false)}
  r(true,"Connected.");const j=await res.json();
+ if(P2&&!viaP){const r3=row("Second address (net.js)");try{const x=await ask(P2);r3(x.ok,x.ok?P2+" works too (used when a network blocks Supabase).":"It answered "+x.status+". Check the Cloudflare forwarder code.")}catch(e){r3(false,P2+" did not answer. Check the Cloudflare forwarder.")}}
  r=row("Database set up (02_pilot_setup.sql)");r(true,"Tables and functions are there.");
  r=row("RIC records loaded");if(!(j.faculty||[]).length){r(false,"Not yet. Open index.html, sign in as the Director and load dme-initial-data.json on the setup screen.");return done(true,true)}
  r(true,`${j.faculty.length} faculty, ${(j.specs||[]).length} specialties.`);done(true)})();
