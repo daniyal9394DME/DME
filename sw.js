@@ -1,15 +1,26 @@
 // RIC DME&T Office: lets the app install and open quickly. Records are never cached here;
 // they always come live from Supabase.
-const V="dme-v107";
+const V="dme-v108";
 const SHELL=["./index.html","./config.js","./net.js","./register.html","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
-self.addEventListener("install",e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(SHELL.map(u=>c.add(u).catch(()=>{})))).then(()=>self.skipWaiting()))});
-self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
+// the libraries (this site's copies and the CDN's) are kept in their own store, which an update does not empty,
+// so after an update the app does not have to download them again on a slow network
+const LIB="dme-lib-1",LIBS=["./lib-supabase.js","./lib-qrcode.js","./lib-xlsx.js"];
+self.addEventListener("install",e=>{e.waitUntil(Promise.all([caches.open(V).then(c=>Promise.all(SHELL.map(u=>c.add(u).catch(()=>{})))),
+ caches.open(LIB).then(c=>Promise.all(LIBS.map(u=>c.match(u).then(m=>m||c.add(u).catch(()=>{})))))]).then(()=>self.skipWaiting()))});
+self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!==LIB).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
+const keep=(store,r,res)=>{if(res&&(res.ok||res.type==="opaque")){const c=res.clone();caches.open(store).then(x=>x.put(r,c))}return res};
 self.addEventListener("fetch",e=>{const r=e.request,u=new URL(r.url);
- if(r.method!=="GET"||u.hostname.endsWith("supabase.co")||u.pathname.includes("/rest/v1/")||u.pathname.includes("/auth/v1/")||u.pathname.includes("/storage/v1/"))return;
- // the app's own pages and settings: newest from the network, cached copy when offline
- if(u.origin===location.origin){e.respondWith(fetch(r).then(res=>{if(res.ok){const c=res.clone();caches.open(V).then(x=>x.put(r,c))}return res}).catch(()=>caches.match(r).then(m=>m||caches.match("./index.html"))));return}
- // libraries and fonts from CDNs: cached copy first, refreshed in the background
- e.respondWith(caches.match(r).then(m=>{const net=fetch(r).then(res=>{if(res.ok||res.type==="opaque"){const c=res.clone();caches.open(V).then(x=>x.put(r,c))}return res}).catch(()=>m);return m||net}))});
+ if(r.method!=="GET"||u.hostname.endsWith("supabase.co")||u.pathname.includes("/rest/v1/")||u.pathname.includes("/auth/v1/")||u.pathname.includes("/storage/v1/")||u.pathname.includes("/functions/v1/"))return;
+ const lib=u.origin!==location.origin||/\/lib-[a-z]+\.js$/.test(u.pathname);
+ // libraries and fonts: the kept copy first, refreshed in the background
+ if(lib){e.respondWith(caches.open(LIB).then(c=>c.match(r)).then(m=>m||caches.match(r)).then(m=>{const net=fetch(r).then(res=>keep(LIB,r,res)).catch(()=>m);return m||net}));return}
+ // the app's own pages and settings: the newest from the network, but if it has not answered within 4 s the copy
+ // kept on the device (the app then says when a newer version is ready); the network copy still replaces it
+ const nav=r.mode==="navigate";
+ e.respondWith(new Promise(done=>{let sent=false;const send=x=>{if(!sent&&x){sent=true;done(x)}};
+  const kept=caches.match(r,{ignoreSearch:nav}).then(m=>m||(nav?caches.match("./index.html"):null));
+  const t=setTimeout(()=>kept.then(send),4000);
+  fetch(r).then(res=>{clearTimeout(t);if(res.ok)keep(V,r,res);send(res)}).catch(()=>{clearTimeout(t);kept.then(m=>{send(m||Response.error())})})}))});
 
 // phone notifications: show them, and open the app on the right page when one is tapped
 self.addEventListener("push",e=>{let d={};try{d=e.data?e.data.json():{}}catch(x){d={body:e.data?e.data.text():""}}

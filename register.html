@@ -5,7 +5,7 @@
 <script src="net.js"></script>
 <title>RIC PGT Registration</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Source+Sans+3:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Source+Sans+3:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: maroon letterhead (matches the existing DME&T dashboard), step rail, one card per step, fixed action bar */
 :root{
@@ -381,11 +381,13 @@ async function regNetFetch(input,init){const D=String(SUPA.url).replace(/\/+$/,"
  if(!P||P===D||!raw||!(raw.startsWith(D)||raw.startsWith(P)))return fetch(input,init);
  try{if(Date.now()-(+localStorage.getItem("dme-net-proxy")||0)<3600e3)RNET.via="proxy"}catch(e){}
  const path=raw.startsWith(D)?raw.slice(D.length):raw.slice(P.length),bases=RNET.via==="proxy"?[P,D]:[D,P];let last;
- for(let i=0;i<2;i++){const b=bases[i],o={...(init||{})},c=new AbortController();let t=null,to=false;o.signal=c.signal;if(i===0&&!RNET.ok[b])t=setTimeout(()=>{to=true;c.abort()},7000);
+ for(let i=0;i<2;i++){const b=bases[i],o={...(init||{})},c=new AbortController();let t=null,to=false;o.signal=c.signal;const g=!o.method||/^(GET|HEAD)$/i.test(o.method),w=g?20000:/^\/storage\/v1\//.test(path)?0:45000,ms=i===0&&!RNET.ok[b]?7000:w&&w+(i?10000:0);if(ms)t=setTimeout(()=>{to=true;c.abort()},ms);
   try{const r=await fetch(b+path,o);clearTimeout(t);RNET.ok[b]=1;RNET.via=b===P?"proxy":"direct";try{if(b===P)localStorage.setItem("dme-net-proxy",String(Date.now()))}catch(e){}return r}
   catch(e){clearTimeout(t);if(e&&e.name==="AbortError"&&!to)throw e;last=e}}
  throw last}
-function sbReady(){if(SB)return Promise.resolve(SB);return new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js";s.onload=()=>{SB=window.supabase.createClient(SUPA.url,SUPA.anonKey,{auth:{persistSession:false},global:{fetch:regNetFetch}});ok(SB)};s.onerror=()=>no(new Error("Could not connect"));document.head.append(s)})}
+/* the database library: this site's own copy first, then the CDN; each with a time limit, so a slow or blocked network does not leave the form hanging */
+function regLib(src,ms){return new Promise((ok,no)=>{if(window.supabase&&window.supabase.createClient)return ok();const s=document.createElement("script");s.src=src;const t=setTimeout(()=>no(new Error("timeout")),ms);s.onload=()=>{clearTimeout(t);window.supabase?ok():no(new Error("empty"))};s.onerror=()=>{clearTimeout(t);no(new Error("Could not connect"))};document.head.append(s)})}
+function sbReady(){if(SB)return Promise.resolve(SB);return regLib("lib-supabase.js",10000).catch(()=>regLib("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js",15000)).catch(e=>{if(window.supabase&&window.supabase.createClient)return;throw new Error("Could not connect")}).then(()=>{if(!SB)SB=window.supabase.createClient(SUPA.url,SUPA.anonKey,{auth:{persistSession:false},global:{fetch:regNetFetch}});return SB})}
 if(LIVE)sbReady().then(sb=>sb.rpc("dme_public_lists")).then(({data})=>{if(!data)return;
  if((data.specs||[]).length){const sp=data.specs.filter(x=>x.active!==false&&x.teaching!==false&&x.dur&&Object.keys(x.dur).length);if(sp.length){SPECS=sp.map(x=>x.name);DUR=Object.fromEntries(sp.map(x=>[x.name,Object.fromEntries(Object.entries(x.dur).filter(([k,v])=>+v>0).map(([k,v])=>[k,+v]))]))}}
  if((data.faculty||[]).length)SUP=data.faculty.filter(f=>f.c||f.u);
