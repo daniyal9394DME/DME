@@ -47,7 +47,7 @@ function brevLog(r,what){r.log=r.log||[];r.log.unshift({at:new Date().toISOStrin
 function brevHtml(){const from=UI.brW,to=bioAdd(from,6),can=!isViewer();
  const bar=`<div class="panel" style="display:grid;gap:10px"><div class="toolbar" style="flex-wrap:wrap;gap:8px"><div class="chips">${[["day","Day"],["month","Month"],["week","Weekly review"]].map(([k,l])=>`<button class="chip" data-bioview="${k}" aria-pressed="${UI.bioView===k}">${l}</button>`).join("")}</div>
   <button class="btn small" data-brw="-7" aria-label="Previous week">‹</button><b id="brev-week">${brevWeekTxt(from,to)}</b><button class="btn small" data-brw="7" aria-label="Next week">›</button>${can?`<button class="btn small" data-act="brev-focal">Focal persons</button>`:""}</div>
-  <p class="subt" style="margin:0">Each department's focal person reviews the week: for every absent, late or short day they say what happened (night duty, duty swapped, absent…). You then accept the answers; accepted days are excused.</p></div>`;
+  <p class="subt" style="margin:0">Each department's focal person reviews the week: for every day that does not fit the usual duty they choose the duty the PGT actually did (evening ER, night ER, 24-hour, post-call off, absent…). The result is worked out from the punches; you then accept it.</p></div>`;
  if(from>iso(TODAY))return bar+`<div class="panel empty">This week has not started yet.</div>`;
  if(!bioHave(from,to))return bar+`<div class="panel"><p class="subt" style="margin:0">${BIO.err?esc(BIO.err):"Loading punches…"}</p></div>`;
  const F=brevFocal();
@@ -57,7 +57,7 @@ function brevHtml(){const from=UI.brW,to=bioAdd(from,6),can=!isViewer();
   <td class="actions">${r?`<a class="btn small" href="#brev-${r.id}">Open</a>`:can?`<button class="btn small primary" data-act="brev-make" data-spec="${esc(s)}">Make the link</button>`:""}${r&&can&&!r.applied?`<button class="btn small" data-act="brev-send" data-id="${r.id}">WhatsApp</button>`:""}</td></tr>`}).join("")||`<tr><td colspan="5" class="subt">No departments with PGTs in training.</td></tr>`}</tbody></table></div></div>`}
 function brevMake(spec,from){const r={id:uid("BR"),key:brevKey(),spec,from,to:bioAdd(from,6),rows:brevRows(spec,from),focal:{...(brevFocal()[spec]||{})},ans:{},at:new Date().toISOString(),by:ME,log:[]};
  brevList().push(r);brevLog(r,"Review link made");persist();return r}
-const brevAsk=r=>`Dear {name},\nPlease review the attendance of ${r.spec} PGTs for the week ${brevWeekTxt(r.from,r.to)}. For each absent or late day, tell us what happened (night duty, duty swapped, absent…):\n${brevLink(r)}\nPlease send it by Tuesday.\nDME&T office, RIC`;
+const brevAsk=r=>`Dear {name},\nPlease review the attendance of ${r.spec} PGTs for the week ${brevWeekTxt(r.from,r.to)}. For each day that does not fit the usual duty, choose the duty the PGT actually did (evening ER, night ER, 24-hour, post-call off…):\n${brevLink(r)}\nPlease send it by Tuesday.\nDME&T office, RIC`;
 function brevSend(r){const f=r.focal&&r.focal.name?r.focal:(brevFocal()[r.spec]||{});if(!f.mobile){toast("Add the focal person's mobile number first");return sheetBrevFocal()}
  const rec={key:"bf:"+r.spec,kind:"Focal person",name:f.name||"Focal person",mobile:f.mobile,href:"brev-"+r.id,sub:r.spec,vars:{name:f.name||"",first:f.name||"",pgtid:"",roll:"",specialty:r.spec,programme:"",supervisor:"",year:""}};
  r.sentAt=new Date().toISOString();brevLog(r,`Link sent to ${f.name||"the focal person"}`);persist();UI.msg.text=brevAsk(r);msgSet([rec],"brev")}
@@ -74,7 +74,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("[data-brw],[data
  if(a==="brev-send")return brevSend(r);
  if(a==="brev-copy")return copyText(brevLink(r),t);
  if(a==="brev-refresh"){if(!bioHave(r.from,r.to))return toast("Loading punches… press again in a moment");r.rows=brevRows(r.spec,r.from);brevLog(r,"Refreshed from the machine");persist();toast("Refreshed");return render()}
- if(a==="brev-apply"){const n=brevApply(r);toast(n?`${n} day${n===1?"":"s"} excused`:"Saved; no days excused");return render()}
+ if(a==="brev-apply"){const n=brevApply(r);toast(n?`${n} day${n===1?"":"s"} updated`:"Saved; no days changed");return render()}
  if(a==="brev-reopen"){r.closed=false;delete r.applied;brevLog(r,"Opened again for the department");persist();return render()}
  if(a==="brev-close"){r.closed=true;brevLog(r,"Closed without answers");persist();return render()}},true);
 

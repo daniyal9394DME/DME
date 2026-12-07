@@ -314,3 +314,6 @@ main,main.wrap{grid-template-columns:minmax(0,1fr)}
 .lk-tile:hover{background:var(--sunk)}
 .lk-tile b{font-size:14px}.lk-tile span{font-size:11.5px;line-height:1.25;color:var(--muted);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .lk-tile i{font-style:normal;font-size:10.5px;color:var(--warn)}
+/* weekly attendance review (p86): on phones each day is a small card, the duty question below in and out */
+@media(max-width:640px){.bd-tbl thead{display:none}.bd-tbl,.bd-tbl tbody{display:block}.bd-tbl tr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.3fr);gap:2px 8px;padding:10px 0;border-bottom:1px solid var(--line)}
+ .bd-tbl td{border:0;padding:2px 0;min-width:0!important;white-space:normal}.bd-tbl td:nth-child(4){grid-column:1/-1}.bd-tbl td.bd-i::before{content:"In ";color:var(--muted);font-size:12px}.bd-tbl td.bd-o::before{content:"Out ";color:var(--muted);font-size:12px}}
