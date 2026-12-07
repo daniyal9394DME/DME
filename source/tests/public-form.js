@@ -99,7 +99,7 @@ const {chromium}=require('playwright');
  expect(/round is closed/.test(await p.textContent('main')),'training feedback: closed round');
  tfClean();
  /* supervisors' feedback and the weekly attendance review (18_sup_feedback_bio_review.sql): made-up people */
- const sfClean=()=>sql("delete from dme_records where (coll='pgts' and id in ('PSF1','PSF2')) or (coll='faculty' and id='FSF1') or (coll='sups' and id in ('SSF1','SSF2')) or (coll='sfb' and id='SFT') or (coll='biorev' and id='BRT')");sfClean();
+ const sfClean=()=>sql("delete from dme_records where (coll='pgts' and id in ('PSF1','PSF2')) or (coll='faculty' and id='FSF1') or (coll='sups' and id in ('SSF1','SSF2')) or (coll='sfb' and id='SFT') or (coll='biorev' and id in ('BRT','BRT2'))");sfClean();
  sql(`insert into dme_records(coll,id,ord,data) values('pgts','PSF1',0,'{"id":"PSF1","name":"Eta Madeup","spec":"Cardiology","program":"FCPS","code":"PGT/98/7/66","reg":"Verified"}'),('pgts','PSF2',0,'{"id":"PSF2","name":"Theta Madeup","spec":"Cardiology","code":"PGT/98/7/67","reg":"Verified"}'),
   ('faculty','FSF1',0,'{"id":"FSF1","title":"Dr.","name":"Iota Madeup","mobile":"0333-7654301"}'),('sups','SSF1',0,'{"id":"SSF1","pid":"PSF1","fid":"FSF1"}'),('sups','SSF2',0,'{"id":"SSF2","pid":"PSF2","fid":"FSF1","to":"2025-01-01"}'),
   ('sfb','SFT',0,'${JSON.stringify({id:'SFT',title:'Test supervisors round',open:true,from:'2020-01-01',q:[{k:'all',t:'Overall performance',type:'scale',min:1,max:5,req:true,section:'Overall',opts:[]}],resp:[]})}'),
@@ -123,5 +123,16 @@ const {chromium}=require('playwright');
  expect(br.ans['PSF1|2026-12-01'].w==='Night duty'&&br.ansBy==='Dr. Kappa Madeup'&&br.key==='k3y0123456789abcdef','weekly review: answers saved; the key kept');
  sql("update dme_records set data=jsonb_set(data,'{closed}','true') where coll='biorev' and id='BRT'");await p.goto('file://'+site+'/index.html?brev=BRT.k3y0123456789abcdef');await p.waitForTimeout(2000);
  expect(/closed this review/.test(await p.textContent('main')),'weekly review: closed');
+
+ // the review by duty (p86): a day per row, the duty chosen at the end; night ER takes the next morning's punch
+ sql(`insert into dme_records(coll,id,ord,data) values ('biorev','BRT2',0,'${JSON.stringify({id:'BRT2',v:2,key:'k3y2abcdef0123456789',spec:'Cardiology',from:'2026-11-30',to:'2026-12-06',cfg:{day:'05:00',grace:15,early:15},duties:[{k:'m',n:'Morning station',f:'08:00',t:'14:00'},{k:'n',n:'Night ER (with morning station)',f:'08:00',t:'08:00',pc:true}],rows:[{pid:'PSF1',n:'Eta Madeup',no:'901',days:[{d:'2026-12-01',s:'Present',i:'08:00',o:'',h:null,w:'',x:'no out punch',T:['08:00'],N:['08:04'],k:''},{d:'2026-12-02',s:'Present',i:'08:04',o:'',h:null,w:'',x:'no out punch',T:['08:04'],N:[],k:''}]}],ans:{}})}')`);
+ await p.goto('file://'+site+'/index.html?brev=BRT2.k3y2abcdef0123456789');await p.waitForTimeout(2000);
+ expect(await p.isVisible('#brevform select[name="k|PSF1|2026-12-01"]'),'weekly review by duty: the focal person sees a row per day');
+ await p.selectOption('#brevform select[name="k|PSF1|2026-12-01"]','n');await p.waitForTimeout(150);
+ expect(/08:04 next day/.test(await p.textContent('#brevform tr[data-bdrow="PSF1|2026-12-01"]')),'weekly review by duty: night ER, out the next morning');
+ await p.selectOption('#brevform select[name="k|PSF1|2026-12-02"]','pc');await p.fill('#brevform [name="by"]','Dr. Kappa Madeup');await p.click('[data-act="bd-go"]');await p.waitForTimeout(800);
+ expect(await p.isVisible('#brev-thanks'),'weekly review by duty: sent');
+ const br2=JSON.parse(sql("select data from dme_records where coll='biorev' and id='BRT2'"));
+ expect(br2.ans['PSF1|2026-12-01'].k==='n'&&br2.ans['PSF1|2026-12-02'].k==='pc'&&br2.ansBy==='Dr. Kappa Madeup','weekly review by duty: duties saved');
  sfClean();
  await b.close()})();

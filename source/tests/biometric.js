@@ -32,7 +32,7 @@ await d.evaluate(D=>{UI.bioD=D;UI.bioF="All";render()},D);await d.waitForTimeout
 const row=async p=>d.$eval(`main a[href="#pgt-${p.id}"]`,a=>a.closest('tr').innerText);
 let ra=await row(a),rb=await row(bb),rc=await row(c);
 expect(/07:55/.test(ra)&&/15:30/.test(ra)&&/Present/.test(ra)&&/7\.6/.test(ra),'in 07:55, out 15:30: present, 7.6 hours');
-expect(/Late/.test(rb)&&/41 min after 08:00/.test(rb)&&/short day/.test(rb),'in 08:41: late (41 min), short day');
+expect(/Late/.test(rb)&&/41 min after 08:00/.test(rb)&&/left at 11:00, duty till 14:00/.test(rb),'in 08:41: late (41 min), left early (11:00; duty till 14:00)');
 expect(/Absent/.test(rc),'no punch: absent');
 if(off){const ro=await row(off);expect(/Came \(not on duty\)/.test(ro)&&/On rotation/.test(ro),'on rotation but punched: shown, not counted')}
 expect(/Machine numbers not linked to a PGT · 1/.test(await d.textContent('main'))&&/999/.test(await d.textContent('main')),'number 999 on the machine, not linked: listed');
@@ -42,9 +42,9 @@ rc=await row(c);expect(/Excused/.test(rc)&&/Official duty/.test(rc),'absent day 
 // rules: duty starts 09:00 -> not late
 await d.evaluate(()=>{location.hash='#settings'});await d.waitForTimeout(400);await d.click('main .st-tab[data-sttab="bio"]');await d.waitForTimeout(200);
 expect(await d.isVisible('#set-bio'),'Settings → Biometric attendance');
-await d.fill('#set-bio [data-bioset="start"]','09:00');await d.dispatchEvent('#set-bio [data-bioset="start"]','change');await d.waitForTimeout(300);
+await d.fill('#set-bio [data-bdd="0.f"]','09:00');await d.dispatchEvent('#set-bio [data-bdd="0.f"]','change');await d.waitForTimeout(300);
 await d.evaluate(()=>{location.hash='#bio'});await d.waitForTimeout(400);rb=await row(bb);expect(/Present/.test(rb)&&!/Late/.test(rb),'duty start changed to 09:00: 08:41 is on time');
-await d.evaluate(()=>{DB.settings.bio.start="08:00";render()});await d.waitForTimeout(200);
+await d.evaluate(()=>{DB.settings.bio.start="08:00";DB.settings.bio.duties[0].f="08:00";render()});await d.waitForTimeout(200);
 // month view and Excel
 await d.evaluate(()=>{UI.bioM=UI.bioD.slice(0,7);UI.bioView="month";render()});await d.waitForTimeout(500);
 const mr=await d.$eval(`main a[href="#pgt-${bb.id}"]`,a=>a.closest('tr').innerText);expect(/\b1\b/.test(mr),'month view: late counted for the PGT: '+mr.replace(/\s+/g,' '));
