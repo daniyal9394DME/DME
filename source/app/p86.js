@@ -121,7 +121,7 @@ document.addEventListener("change",e=>{const t=e.target;if(!DB||isViewer()||!t.d
 document.addEventListener("click",e=>{const t=e.target.closest('[data-act="bd-dadd"],[data-act="bd-drem"],[data-act="bd-dfirst"]');if(!t||!DB||isViewer())return;e.preventDefault();
  const W=bdDuties().map(x=>({...x})),i=+t.dataset.i;
  if(t.dataset.act==="bd-dadd"){let n=1;while(W.some(x=>x.k==="d"+n))n++;W.push({k:"d"+n,n:"New duty",f:"08:00",t:"14:00"});bdSaveDuties(W,"added")}
- if(t.dataset.act==="bd-drem"){if(!W[i]||!confirm(`Remove “${W[i].n}”? Days already recorded with it are then checked against the usual duty.`))return;const x=W.splice(i,1)[0];bdSaveDuties(W,`removed (${x.n})`)}
+ if(t.dataset.act==="bd-drem"){if(!W[i]||!RM_ARM(t,"Tap again to remove it; days recorded with it are then checked against the usual duty"))return;const x=W.splice(i,1)[0];bdSaveDuties(W,`removed (${x.n})`)}
  if(t.dataset.act==="bd-dfirst"){if(!W[i])return;const x=W.splice(i,1)[0];W.unshift(x);bdSaveDuties(W,`usual duty now ${x.n}`)}
  render()});
 
