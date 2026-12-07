@@ -5,8 +5,8 @@
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="DME&T Office"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>RIC DME&T Office</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Great+Vibes&family=Montserrat:wght@600&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Source+Sans+3:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Great+Vibes&family=Montserrat:wght@600&display=swap">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Source+Sans+3:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: maroon app bar + horizontal nav; content column; tables scroll inside their own box; side sheet for actions */
 :root{
@@ -824,8 +824,10 @@ html[data-theme="dark"] #splash{background:radial-gradient(120% 90% at 50% 38%,#
 <!-- Supabase settings live in config.js, next to this file; net.js has the second address for blocked networks -->
 <script src="config.js"></script>
 <script src="net.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="lib-qrcode.js"></script>
+<script>window.qrcode||document.write('<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"><\/script>')</script>
+<script src="lib-xlsx.js"></script>
+<script>window.XLSX||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"><\/script>')</script>
 <script>
 const SEED={"pgts":[],"faculty":[],"creds":[],"status":[],"rots":[],"sups":[],"leaves":[]};
 const TODAY=new Date(new Date().toDateString());
@@ -3207,7 +3209,7 @@ function bootApp(){
  document.body.classList.add("live");DB=null;try{localStorage.removeItem(KEY)}catch(e){}
  const q=new URLSearchParams(location.search);const pk=["reg","fb","prop","rot","obs","bio","att","sur","tfb","sfb","brev"].find(k=>q.get(k));
  splashMsg("Connecting…");
- loadScript(SUPA_JS).then(()=>{netInit();SYNC.sb=netWrap(window.supabase.createClient(SUPA.url,SUPA.anonKey,{auth:{persistSession:true,detectSessionInUrl:true},global:{fetch:netFetch}}));
+ loadSupa().then(()=>{netInit();SYNC.sb=netWrap(window.supabase.createClient(SUPA.url,SUPA.anonKey,{auth:{persistSession:true,detectSessionInUrl:true},global:{fetch:netFetch}}));
   if(pk==="rot")return rotPublicPage();
   if(pk==="obs")return obsPublicPage();
   if(pk==="bio")return bioPublicPage(q.get("bio"));
@@ -3218,7 +3220,7 @@ function bootApp(){
   if(pk==="brev")return brevPublicPage(q.get("brev"));
   if(pk)return publicPage(pk,q.get(pk));
   SYNC.sb.auth.onAuthStateChange((ev,ses)=>{if(ev==="PASSWORD_RECOVERY")return setPasswordScreen(true);if(ev==="SIGNED_OUT"){location.hash="";location.reload()}});
-  return SYNC.sb.auth.getSession().then(({data})=>data.session?afterLogin(data.session):loginScreen())}).catch(e=>screen(`<h2>Cannot connect</h2><p>${esc(e.message||e)}</p><p class="subt">Check the internet connection and reload the page.</p>${localStorage.getItem("dme-supabase")?`<div class="actions"><button class="btn" onclick="localStorage.removeItem('dme-supabase');location.reload()">Change the Supabase settings</button></div>`:""}`))}
+  return SYNC.sb.auth.getSession().then(({data})=>data.session?afterLogin(data.session):loginScreen())}).catch(e=>screen(`<h2>Cannot connect</h2><p>${esc(e.message||e)}</p><p class="subt">Check the internet connection and try again.</p><div class="actions" style="justify-content:flex-start"><button class="btn primary" type="button" data-netslow="again">Try again</button>${String(window.DME_PROXY||"").trim()?`<button class="btn" type="button" data-netslow="proxy">Use the second address</button>`:""}<a class="btn" href="check.html">Test the connection</a></div>${localStorage.getItem("dme-supabase")?`<div class="actions"><button class="btn" onclick="localStorage.removeItem('dme-supabase');location.reload()">Change the Supabase settings</button></div>`:""}`))}
 function loadScript(src){return new Promise((ok,no)=>{if([...document.scripts].some(s=>s.src===src&&s.dataset.ok))return ok();const s=document.createElement("script");s.src=src;s.onload=()=>{s.dataset.ok=1;ok()};s.onerror=()=>no(new Error("Could not load "+src));document.head.append(s)})}
 function screen(html){document.body.classList.add("solo");document.getElementById("main").innerHTML=`<div class="panel solo-card">${html}</div>`;const n=document.getElementById("nav");if(n)n.innerHTML="";const u=document.getElementById("userbox");if(u)u.innerHTML=""}
 
@@ -3272,7 +3274,7 @@ async function afterLogin(ses,code){SYNC.email=(ses.user.email||"").toLowerCase(
  const{data:me,error:e1}=await SYNC.sb.from("dme_staff").select("*").eq("email",SYNC.email).maybeSingle();
  if(e1)return screen(`<h2>Cannot load</h2><p>${esc(e1.message)}</p>`);
  if(!me||!me.active)return screen(`<h2>No access yet</h2><p>${esc(SYNC.email)} is not on the DME&T team list. Ask the Director of Medical Education and Training to add this email under Settings → DME&T team.</p><div class="actions"><button class="btn" data-act="lg-out">Sign out</button></div>`);
- SYNC.role=me.role;let rows;try{rows=await pullAll()}catch(err){return screen(`<h2>Cannot load</h2><p>${esc(err.message||err)}</p>`)}
+ SYNC.role=me.role;let rows;try{rows=await pullAll()}catch(err){return screen(`<h2>Cannot load</h2><p>${esc(err.message||err)}</p><div class="actions" style="justify-content:flex-start"><button class="btn primary" type="button" data-netslow="again">Try again</button><a class="btn" href="check.html">Test the connection</a></div>`)}
  if(!rows.length){if(me.role!=="Admin")return screen(`<h2>Not set up yet</h2><p>The database is empty. The Director needs to sign in once to load the RIC records.</p><div class="actions"><button class="btn" data-act="lg-out">Sign out</button></div>`);
   return screen(`<h2>Set up the DME&T database</h2><p>This loads the records already in the prototype into Supabase:</p><ul><li>127 PGTs, 63 faculty and their credentials, rotations, supervisors and status history</li><li>The workshop calendar (placeholder months) and the Research Bootcamp series</li><li>The June 2026 Cardiac Surgery results and the Nov/Dec 2026 exam plan</li><li>Settings: specialties, rotation sites, leave types, reasons for leaving</li></ul><p>Example items (the sample workshop, sample tasks and the two example registrations) are left out. You are added as the only team member; add the others in Settings → DME&T team.</p>${SEED.pgts.length?"":`<label class="f">Initial data file <span class="h">dme-initial-data.json, sent with these instructions</span><input type="file" id="setupfile" accept=".json,application/json"></label>`}<div class="actions"><button class="btn primary" data-act="setup-load">Load the RIC records</button><button class="btn" data-act="lg-out">Sign out</button></div><p class="status" id="setupst"></p>`)}
  DB=rowsToDb(rows);const ch=migrate9(DB);regAll();startLive(me);if(ch)persist()}
@@ -7575,7 +7577,7 @@ setInterval(dayCheck,60000);document.addEventListener("visibilitychange",()=>{if
 {const _c=closeSheet;closeSheet=function(){_c();if(UI.dayStale){UI.dayStale=0;setTimeout(render,0)}}}
 
 /* 3 · new version available */
-const APP_BUILD="c2d39dd79add";
+const APP_BUILD="6ddce9820f66";
 let VER={seen:0,shown:0};
 function verCheck(force){if(typeof LIVE==="undefined"||!LIVE||APP_BUILD.indexOf("_")===0||VER.shown)return;const t=Date.now();if(!force&&t-VER.seen<10*60000)return;VER.seen=t;
  fetch("index.html?vc="+t,{cache:"no-store"}).then(r=>r.ok?r.text():"").then(h=>{const m=h.match(/const APP_BUILD="([0-9a-f]{8,})"/);if(m&&m[1]!==APP_BUILD)verNew()}).catch(()=>{})}
@@ -9865,13 +9867,17 @@ document.addEventListener("click",e=>{const b=e.target.closest('[data-act="fbw-w
    net.js (site root) sets window.DME_PROXY: the Cloudflare forwarder
    (source/proxy/worker.js). Every request the app makes to Supabase goes
    through netFetch: Supabase directly first; if the network gives no answer
-   (blocked, or nothing within 7 s before the first answer of this visit),
+   (blocked, or nothing within 7 s before the first answer of this visit;
+   later, nothing within 20 s, or 45 s for a save),
    the same request through the forwarder, which is then used first for an
    hour on this device. File links (signed URLs) follow. Sign-in stays the
    same (the session is kept under the Supabase project's own name).
    Empty DME_PROXY: nothing changes.
    ===================================================================== */
 const NET={via:"direct",direct:"",proxy:"",ok:{}};
+/* how long to wait for an answer (until the reply starts) before trying the other address: a network can stall at any
+   time (Wi-Fi to mobile data), not only at the start. Uploads of files are not timed once the address is known to work. */
+const netWait=(path,m,i)=>{const get=!m||/^(GET|HEAD)$/i.test(m);if(/^\/storage\/v1\//.test(path)&&!get)return 0;return(get?20000:45000)+(i?10000:0)};
 function netInit(){NET.direct=String((typeof SUPA!=="undefined"&&SUPA&&SUPA.url)||"").trim().replace(/\/+$/,"");NET.proxy=String(window.DME_PROXY||"").trim().replace(/\/+$/,"");
  if(NET.proxy===NET.direct)NET.proxy="";try{const t=+localStorage.getItem("dme-net-proxy")||0;if(NET.proxy&&Date.now()-t<3600e3)NET.via="proxy"}catch(e){}}
 function netSet(v){NET.via=v;try{if(v==="proxy")localStorage.setItem("dme-net-proxy",String(Date.now()));else localStorage.removeItem("dme-net-proxy")}catch(e){}}
@@ -9881,7 +9887,7 @@ async function netFetch(input,init){const raw=typeof input==="string"?input:inpu
  const path=raw.startsWith(NET.direct)?raw.slice(NET.direct.length):raw.slice(NET.proxy.length),bases=NET.via==="proxy"?[NET.proxy,NET.direct]:[NET.direct,NET.proxy];let last;
  for(let i=0;i<bases.length;i++){const base=bases[i],o={...(init||{})},c=new AbortController(),up=o.signal;let timer=null,timedOut=false;
   if(up){if(up.aborted)c.abort();else up.addEventListener("abort",()=>c.abort(),{once:true})}o.signal=c.signal;
-  if(i===0&&!NET.ok[base])timer=setTimeout(()=>{timedOut=true;c.abort()},7000);
+  const ms=i===0&&!NET.ok[base]?7000:netWait(path,o.method,i);if(ms)timer=setTimeout(()=>{timedOut=true;c.abort()},ms);
   try{const r=await fetch(base+path,o);clearTimeout(timer);NET.ok[base]=1;if(base===NET.proxy)netSet("proxy");else if(NET.via==="proxy")netSet("direct");return r}
   catch(e){clearTimeout(timer);if(up&&up.aborted)throw e;if(e&&e.name==="AbortError"&&!timedOut)throw e;last=e}}
  throw last}
@@ -10864,6 +10870,41 @@ document.addEventListener("click",async e=>{const b=e.target.closest('[data-act=
  if(x&&x.ok){BRPUB.done=true;BRPUB.msg="";window.scrollTo(0,0);return brevPubRender()}
  if(x&&x.error==="closed"){BRPUB.r={...R,closed:true};return brevPubRender()}
  er(!x?"Could not send. Check the internet and press Send again; your answers are still here.":"Could not send ("+x.error+"). Please call the DME&T office.")});
+/* =====================================================================
+   P87 · OPENING ON SLOW OR BLOCKING NETWORKS
+   - The database library comes from this site (lib-supabase.js, published
+     from source/hosting/) and only if that fails from the CDN; each try has
+     a time limit (loadSupa). The QR and Excel libraries are also on the
+     site, with the CDN as a fall-back (build.py, live page only).
+   - If the app is still connecting after 15 s, a notice offers: try again,
+     use the second address (the Cloudflare forwarder) at once, and test
+     the connection (check.html).
+   - A start that took more than 15 s, or needed the CDN or the forwarder,
+     is noted under Settings → Data and backup → Problems (kind
+     "Start-up"), so the office can see how often it happens.
+   ===================================================================== */
+const SUPA_LOCAL="lib-supabase.js";
+const START={lib:"",slow:false};
+function supaTry(src,ms){return new Promise((ok,no)=>{if(window.supabase&&window.supabase.createClient)return ok();const s=document.createElement("script");s.src=src;
+ const t=setTimeout(()=>no(new Error("timeout")),ms);s.onload=()=>{clearTimeout(t);window.supabase&&window.supabase.createClient?ok():no(new Error("empty"))};s.onerror=()=>{clearTimeout(t);no(new Error("not found"))};document.head.append(s)})}
+function loadSupa(){return supaTry(SUPA_LOCAL,10000).then(()=>{START.lib=START.lib||"this site"}).catch(()=>supaTry(SUPA_JS,15000).then(()=>{START.lib="the CDN"}))
+ .catch(()=>{if(window.supabase&&window.supabase.createClient){START.lib="this site (late)";return}throw new Error("The app could not load its database library from this site or from cdn.jsdelivr.net. The network may be slow or blocking them.")})}
+/* still connecting after 15 s: say so, and offer what can help */
+const startWaiting=()=>document.body.classList.contains("live")&&!DB&&!document.querySelector("#main form, #main input, #main h2");
+function startNotice(){if(document.getElementById("netslow")||!startWaiting())return;START.slow=true;const px=String(window.DME_PROXY||"").trim();
+ const d=document.createElement("div");d.id="netslow";d.setAttribute("role","status");
+ d.style.cssText="position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;max-width:560px;margin:0 auto;background:var(--surface,#fff);color:var(--ink,#111);border:1px solid var(--line,#ddd);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.18);padding:14px 16px;display:grid;gap:10px";
+ d.innerHTML=`<b>Still connecting…</b><span style="font-size:14px">The network is slow or may be blocking the app. You can wait, or:</span><div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn primary" type="button" data-netslow="again">Try again</button>${px?`<button class="btn" type="button" data-netslow="proxy">Use the second address</button>`:""}<a class="btn" href="check.html">Test the connection</a></div>`;
+ document.body.append(d)}
+function startDone(){const d=document.getElementById("netslow");if(d)d.remove()}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-netslow]");if(!b)return;e.preventDefault();
+ if(b.dataset.netslow==="proxy"){try{localStorage.setItem("dme-net-proxy",String(Date.now()))}catch(x){}}location.reload()});
+if(typeof LIVE!=="undefined"&&LIVE){setTimeout(startNotice,15000);const iv=setInterval(()=>{if(document.getElementById("netslow")&&!startWaiting())startDone()},1000);setTimeout(()=>clearInterval(iv),180000)}
+/* note a slow start in Problems */
+function startReport(){try{if(!DB||typeof errLog!=="function")return;const s=Math.round(performance.now()/1000),via=typeof NET!=="undefined"?NET.via:"direct";
+ const bits=[];if(s>15)bits.push(`took ${s} s`);if(START.lib&&START.lib!=="this site")bits.push(`library from ${START.lib}`);if(via==="proxy")bits.push("database through the second address");
+ if(!bits.length)return;errLog("#start",s>15?"Slow start (over 15 seconds)":via==="proxy"?"Started through the second address":"Database library came from the CDN",`${bits.join("; ")} · ${navigator.connection&&navigator.connection.effectiveType?"network "+navigator.connection.effectiveType+" · ":""}${new Date().toLocaleString("en-GB")}`,"Start-up")}catch(e){}}
+{const _a=afterLogin;afterLogin=async function(){const r=await _a.apply(this,arguments);startDone();setTimeout(startReport,4000);return r}}
 
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{
