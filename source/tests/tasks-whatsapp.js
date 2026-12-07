@@ -29,6 +29,7 @@ let url=await wa(()=>d.click('[data-act="save"]'));expect(/^https:\/\/wa\.me\/92
 expect(await d.evaluate(id=>DB.tasks.find(t=>t.id===id).notes.some(n=>/Sent to .* on WhatsApp/.test(n.text)),tid),'noted in the task');
 // ask for an update
 await d.waitForTimeout(300);await d.click('[data-act="tw-ask"]');await d.waitForTimeout(200);
+await d.check('#sheetform [name="how"][value="wa"]');await d.click('.sheet [data-act="save"]');await d.waitForTimeout(300);
 expect(/Please share an update/.test(await d.$eval('#sheetform [name="msg"]',e=>e.value)),'update request message');
 url=await wa(()=>d.click('[data-act="save"]'));expect(url.includes('#task-'+tid),'update request sent with the link');
 await d.waitForTimeout(300);expect(/Update requested from/.test(await d.textContent('main')),'task shows the request is waiting');

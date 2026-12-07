@@ -13,18 +13,22 @@ await d.goto(U);await d.waitForTimeout(1200);
 await d.evaluate(()=>{location.hash='#lockers'});await d.waitForTimeout(400);
 expect(await d.$$eval('.lk-tile',x=>x.length)===24&&await d.$$eval('#lk-row-U .lk-tile',x=>x.length)===12,'24 lockers, 12 in the upper row');
 expect(/500/.test(await d.textContent('main h2 + p'))&&(await d.textContent('#lk-n-vac')).trim()==='24','deposit PKR 500; all vacant');
-const P=await d.evaluate(()=>{const L=surPop();return[L[0],L[1]].map(p=>({id:p.id,name:p.name}))});
+const P=await d.evaluate(()=>{const L=surPop();return[L[0],L[1]].map(p=>({id:p.id,name:p.name,spec:p.spec}))});
 // allot U3 with deposit
 await d.click('.lk-tile[data-lk="U3"]');await d.waitForTimeout(200);
 await d.click('.sheet [data-act="save"]');await d.waitForTimeout(150);expect(/Choose who gets/.test(await d.textContent('#sheeterr')),'must choose who');
-await d.selectOption('#lk-pid',P[0].id);await d.fill('#sheetform [name="rcpt"]','R-101');await d.click('.sheet [data-act="save"]');await d.waitForTimeout(300);
+await d.evaluate(p=>{const x=DB.pgts.find(y=>y.id===p);x.mobile='0300-4445566'},P[0].id);
+await d.selectOption('#lk-pid',P[0].id);await d.waitForTimeout(100);
+expect(await d.inputValue('#lk-name')==='Dr. '+P[0].name&&await d.inputValue('#lk-mob')==='0300-4445566'&&await d.inputValue('#lk-spec')===P[0].spec,'choosing a PGT fills name, mobile and department');
+await d.fill('#sheetform [name="rcpt"]','R-101');await d.click('.sheet [data-act="save"]');await d.waitForTimeout(300);
+expect(await d.evaluate(()=>{const a=DB.lockers.find(x=>x.lk==='U3');return a.mobile==='0300-4445566'&&!!a.spec}),'mobile and department saved with the allotment');
 expect(/Allotted/.test(await d.getAttribute('.lk-tile[data-lk="U3"]','title'))&&(await d.textContent('#lk-held')).includes('500'),'U3 allotted; PKR 500 held');
 // allot L1, deposit later
 await d.click('.lk-tile[data-lk="L1"]');await d.waitForTimeout(200);await d.selectOption('#lk-pid',P[1].id);await d.uncheck('#lk-paid');await d.click('.sheet [data-act="save"]');await d.waitForTimeout(300);
 expect(/Deposit pending/.test(await d.getAttribute('.lk-tile[data-lk="L1"]','title'))&&(await d.textContent('#lk-n-pend')).trim()==='1','L1: deposit pending');
 // someone else on L2
 await d.click('.lk-tile[data-lk="L2"]');await d.waitForTimeout(200);await d.selectOption('#lk-pid','__other');await d.waitForTimeout(100);
-expect(await d.isVisible('#lk-other'),'someone not on the PGT list: name box shows');
+expect(!(await d.getAttribute('#lk-name','readonly'))&&await d.inputValue('#lk-name')==='','someone not on the PGT list: the name box is open to type');
 await d.fill('#sheetform [name="name"]','Made-up Person');await d.click('.sheet [data-act="save"]');await d.waitForTimeout(300);
 expect(/Made-up Person/.test(await d.getAttribute('.lk-tile[data-lk="L2"]','title')),'L2 allotted to a person not on the list');
 // deposit received for L1

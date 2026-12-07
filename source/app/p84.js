@@ -19,6 +19,7 @@ const lkLabel=id=>{const r=lkCfg().rows.find(x=>id.startsWith(x.k)&&/^\d+$/.test
 const lkCur=id=>lkAll().find(a=>a.lk===id&&!a.end);
 const lkWho=a=>a?(a.pid?(()=>{const p=DB.pgts.find(x=>x.id===a.pid);return p?"Dr. "+p.name:a.name||"PGT"})():a.name||"—"):"";
 const lkPgt=a=>a&&a.pid?DB.pgts.find(x=>x.id===a.pid):null;
+const lkMob=a=>{if(!a)return"";const p=lkPgt(a);return a.mobile||(p?p.mobile||p.mobile2||"":"")};
 function lkState(id){if(lkCfg().off.includes(id)&&!lkCur(id))return"Out of order";const a=lkCur(id);if(!a)return"Vacant";return a.dep?"Allotted":"Deposit pending"}
 const LK_PILL={Vacant:"p-done",Allotted:"p-ric","Deposit pending":"p-pend","Out of order":"p-bad"};
 const LK_COL={Vacant:"var(--line)",Allotted:"var(--ok)","Deposit pending":"var(--gold)","Out of order":"var(--bad)"};
@@ -48,7 +49,7 @@ function lkPastHtml(){const L=lkAll().filter(a=>a.end).sort((a,b)=>String(b.end.
  return`<details class="panel"><summary><b>Past allotments (${L.length})</b></summary><div class="tblwrap"><table id="lk-past"><thead><tr><th>Locker</th><th>Allotted to</th><th>From</th><th>Given back</th><th>Deposit</th></tr></thead><tbody>
  ${L.map(a=>`<tr><td>${esc(lkLabel(a.lk))}</td><td>${esc(lkWho(a))}</td><td>${fd(a.from)}</td><td>${fd(a.end.on)}</td><td>${a.dep?`${esc(a.end.how||"")}${+a.end.amt?" "+pkr(a.end.amt):""}${a.end.note?`<div class="subt">${esc(a.end.note)}</div>`:""}`:"none paid"}</td></tr>`).join("")}</tbody></table></div></details>`}
 EXPORTS.lockers=()=>({file:`Lockers ${iso(TODAY)}`,sheets:[
- sheetFrom("Lockers",lkIds().map(id=>{const a=lkCur(id),p=lkPgt(a);return{"Locker":lkLabel(id),"Status":lkState(id),"Allotted to":a?lkWho(a):"","Specialty":p?p.spec:a?a.spec||"":"","Mobile":p?p.mobile||"":a?a.mobile||"":"","Since":a?a.from||"":"","Deposit (PKR)":a&&a.dep?+a.dep.amt:"","Deposit date":a&&a.dep?a.dep.on:"","Receipt":a&&a.dep?a.dep.rcpt||"":"","Keys":a?a.keys||1:""}})),
+ sheetFrom("Lockers",lkIds().map(id=>{const a=lkCur(id),p=lkPgt(a);return{"Locker":lkLabel(id),"Status":lkState(id),"Allotted to":a?lkWho(a):"","Specialty":a?a.spec||(p?p.spec:""):"","Mobile":a?lkMob(a):"","Since":a?a.from||"":"","Deposit (PKR)":a&&a.dep?+a.dep.amt:"","Deposit date":a&&a.dep?a.dep.on:"","Receipt":a&&a.dep?a.dep.rcpt||"":"","Keys":a?a.keys||1:""}})),
  sheetFrom("Past allotments",lkAll().filter(a=>a.end).map(a=>({"Locker":lkLabel(a.lk),"Allotted to":lkWho(a),"From":a.from,"Given back":a.end.on,"Deposit (PKR)":a.dep?+a.dep.amt:"","Deposit":a.dep?a.end.how||"":"","Refunded (PKR)":+a.end.amt||"","Note":a.end.note||""})))]});
 
 /* ---------- one locker ---------- */
@@ -58,20 +59,20 @@ function sheetLocker(id){const a=lkCur(id),st=lkState(id),can=!isViewer(),hist=l
   const C=lkCfg(),P=surPop().slice().sort((x,y)=>x.name.localeCompare(y.name)),has=new Set(lkAll().filter(x=>!x.end&&x.pid).map(x=>x.pid));
   return openSheet(`Allot locker ${lkLabel(id)}`,`${st==="Out of order"?`<div class="flag warn">This locker is marked out of order. <button type="button" class="btn small" data-act="lk-fix" data-lk="${id}">Mark as working</button></div>`:""}
   <label class="f"><span class="req">Allot to</span><select name="pid" id="lk-pid"><option value="">Choose a PGT…</option>${P.map(p=>`<option value="${p.id}">Dr. ${esc(p.name)} · ${esc(p.spec)}${has.has(p.id)?" (has a locker)":""}</option>`).join("")}<option value="__other">Someone else (not on the PGT list)</option></select></label>
-  <div id="lk-other" hidden style="display:grid;gap:10px"><label class="f"><span class="req">Name</span><input name="name"></label><div class="grid2"><label class="f">Mobile<input name="mobile" inputmode="tel"></label><label class="f">Department<input name="spec"></label></div></div>
+  <div id="lk-who" style="display:grid;gap:10px"><label class="f"><span class="req">Name</span><input name="name" id="lk-name" readonly placeholder="Filled in when you choose a PGT"></label><div class="grid2"><label class="f">Mobile<input name="mobile" id="lk-mob" inputmode="tel"></label><label class="f">Department<input name="spec" id="lk-spec"></label></div><p class="subt" id="lk-whonote" style="margin:0">Filled in from the PGT's record; correct them here if needed.</p></div>
   <div class="grid2"><label class="f">Allotted on<input type="date" name="from" value="${iso(TODAY)}"></label><label class="f">Keys given<input type="number" name="keys" min="0" max="5" value="1"></label></div>
   <fieldset class="pfsec" style="min-width:0"><legend>Security deposit</legend><label class="check2"><input type="checkbox" name="paid" id="lk-paid" checked> Deposit received now</label>
    <div class="grid2" id="lk-depf"><label class="f">Amount (PKR)<input type="number" name="amt" min="0" step="50" value="${C.dep}"></label><label class="f">Receipt no. <span class="h">optional</span><input name="rcpt"></label></div></fieldset>
   <label class="f">Note <span class="h">optional</span><input name="note"></label>${H}
   ${st!=="Out of order"?`<p style="margin:0"><button type="button" class="btn link" data-act="lk-broken" data-lk="${id}" style="padding:0">Mark this locker as out of order</button></p>`:""}`,()=>{
    const g=fv,er=t=>{document.getElementById("sheeterr").textContent=t;return false},pid=g("pid");
-   if(!pid)return er("Choose who gets the locker.");if(pid==="__other"&&g("name").length<3)return er("Write the name.");
+   if(!pid)return er("Choose who gets the locker.");if(pid==="__other"&&g("name").length<3)return er("Write the name.");const pp=pid==="__other"?null:DB.pgts.find(x=>x.id===pid);
    const paid=document.getElementById("lk-paid").checked,amt=+g("amt");if(paid&&!(amt>=0))return er("Write the deposit amount.");
-   const n={id:uid("LK"),lk:id,pid:pid==="__other"?"":pid,name:pid==="__other"?g("name"):"",mobile:pid==="__other"?g("mobile"):"",spec:pid==="__other"?g("spec"):"",from:g("from")||iso(TODAY),keys:+g("keys")||0,
+   const n={id:uid("LK"),lk:id,pid:pid==="__other"?"":pid,name:pid==="__other"?g("name"):"",mobile:g("mobile")||(pp?pp.mobile||pp.mobile2||"":""),spec:g("spec")||(pp?pp.spec||"":""),from:g("from")||iso(TODAY),keys:+g("keys")||0,
     dep:paid?{amt,on:g("from")||iso(TODAY),rcpt:g("rcpt"),by:ME}:null,end:null,note:g("note"),at:new Date().toISOString(),by:ME,log:[]};
    lkAll().push(n);lkLog(n,`allotted to ${lkWho(n)}${paid?`, deposit ${pkr(amt)} received`:", deposit not yet paid"}`);toast(`Locker ${lkLabel(id)} allotted`)},"Allot")}
  const p=lkPgt(a);
- openSheet(`Locker ${lkLabel(id)}`,`<div class="flag" style="display:grid;gap:2px"><b>${p?`<a href="#pgt-${p.id}">Dr. ${esc(p.name)}</a>`:esc(a.name||"")}</b><span class="subt">${esc(p?p.spec:a.spec||"")}${(p?p.mobile:a.mobile)?" · "+esc(p?p.mobile:a.mobile):""}</span><span>Since ${fd(a.from)} · ${a.keys||0} key${a.keys===1?"":"s"}${a.note?` · ${esc(a.note)}`:""}</span></div>
+ openSheet(`Locker ${lkLabel(id)}`,`<div class="flag" style="display:grid;gap:2px"><b>${p?`<a href="#pgt-${p.id}">Dr. ${esc(p.name)}</a>`:esc(a.name||"")}</b><span class="subt">${esc(a.spec||(p?p.spec:""))}${lkMob(a)?" · "+esc(lkMob(a)):""}</span><span>Since ${fd(a.from)} · ${a.keys||0} key${a.keys===1?"":"s"}${a.note?` · ${esc(a.note)}`:""}</span></div>
   ${lkGone(a)?`<div class="flag warn">This PGT has left training or paused. Get the key back and settle the deposit.</div>`:""}
   <fieldset class="pfsec" style="min-width:0"><legend>Security deposit</legend>${a.dep?`<p style="margin:0">${pkr(a.dep.amt)} received on ${fd(a.dep.on)}${a.dep.rcpt?`, receipt ${esc(a.dep.rcpt)}`:""}.</p>`
    :can?`<p style="margin:0" class="d-amber">Not paid yet.</p><div class="grid2"><label class="f">Amount (PKR)<input type="number" name="amt" min="0" step="50" value="${lkCfg().dep}"></label><label class="f">Received on<input type="date" name="on" value="${iso(TODAY)}"></label></div><label class="f">Receipt no. <span class="h">optional</span><input name="rcpt"></label><button type="button" class="btn small primary" data-act="lk-dep" data-id="${a.id}" style="justify-self:start">Deposit received</button>`:`<p style="margin:0">Not paid yet.</p>`}</fieldset>
@@ -92,7 +93,9 @@ document.addEventListener("click",e=>{const t=e.target.closest("[data-lk],[data-
   const how=L.dep?fv("how"):"",ramt=L.dep?(how==="Refunded"?+fv("ramt"):0):0;if(L.dep&&how==="Refunded"&&!(ramt>=0))return er("Write the amount refunded.");
   L.end={on,how:how.replace(/ \(.*\)$/,""),amt:ramt,note:[how.match(/\((.*)\)/)?.[1],fv("enote")].filter(Boolean).join("; "),by:ME};
   lkLog(L,`given back by ${lkWho(L)}${L.dep?`; deposit ${how.toLowerCase()}${ramt?" "+pkr(ramt):""}`:""}`);persist();toast(`Locker ${lkLabel(L.lk)} is vacant`);closeSheet();return render()}},true);
-document.addEventListener("change",e=>{if(e.target.id==="lk-pid"){const o=document.getElementById("lk-other");if(o)o.hidden=e.target.value!=="__other"}
+document.addEventListener("change",e=>{if(e.target.id==="lk-pid"){const v=e.target.value,p=v&&v!=="__other"?DB.pgts.find(x=>x.id===v):null,$=i=>document.getElementById(i);
+  if($("lk-name")){$("lk-name").value=p?"Dr. "+p.name:"";$("lk-name").readOnly=v!=="__other";$("lk-mob").value=p?p.mobile||p.mobile2||"":"";$("lk-spec").value=p?p.spec||"":"";
+   $("lk-name").placeholder=v==="__other"?"Full name":"Filled in when you choose a PGT";$("lk-whonote").textContent=v==="__other"?"Someone not on the PGT list: write their details.":p&&!(p.mobile||p.mobile2)?"No mobile number in this PGT's record: write it here.":"Filled in from the PGT's record; correct them here if needed.";if(v==="__other")$("lk-name").focus()}}
  if(e.target.id==="lk-paid"){const d=document.getElementById("lk-depf");if(d)d.hidden=!e.target.checked}});
 function sheetLkSet(){const C=lkCfg();
  openSheet("Locker settings",`<label class="f">Place<input name="place" value="${esc(C.place)}"></label><label class="f">Security deposit (PKR)<input type="number" name="dep" min="0" step="50" value="${C.dep}"></label>
