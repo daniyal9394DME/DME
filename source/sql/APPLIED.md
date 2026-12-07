@@ -20,5 +20,6 @@ Never run `00_reset.sql` or `02_pilot_setup.sql` on the live database: they are 
 | 14_bio_people.sql | Fingerprint machine: staff and others on the numbers kept free (names sent to the machine); who has punched (to list PGTs not enrolled yet) | Yes (Dec 2026) |
 | 15_bio_reset_fix.sql | Fix: "Start over" failed on Supabase (DELETE requires a WHERE clause) | Yes (Dec 2026) |
 | 16_ws_fb_who.sql | Workshop feedback: participants enter the mobile number they registered with, so the office sees who has sent feedback (answers stay anonymous) | Yes (Dec 2026) |
+| 17_training_feedback.sql | Anonymous feedback on training: PGTs rate their supervisor, department, teaching programme and wellbeing in rounds the office opens; the office sees who has responded, not who said what | No |
 
 When you add a script, add a row here and set it to "No" until the Director confirms he has run it.

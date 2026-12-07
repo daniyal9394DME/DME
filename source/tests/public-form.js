@@ -18,6 +18,8 @@ const {chromium}=require('playwright');
   if(u.pathname==='/rest/v1/rpc/dme_public_form'){const q=JSON.parse(r.request().postData());return r.fulfill({status:200,headers:H,body:sql(`select dme_public_form('${q.p_kind}','${q.p_id}')`)})}
   if(u.pathname==='/rest/v1/rpc/dme_fb_track')return r.fulfill({status:200,headers:H,body:sql("select to_jsonb(dme_fb_track((:'p'::jsonb)->>'p_id'))",r.request().postData())});
   if(u.pathname==='/rest/v1/rpc/dme_submit_fb2')return r.fulfill({status:200,headers:H,body:sql("select dme_submit_fb2(x->>'p_id',x->'p_answers',x->>'p_mobile',coalesce((x->>'p_force')::boolean,false)) from (select :'p'::jsonb x) s",r.request().postData())});
+  {const fn=u.pathname.split('/').pop(),A={dme_tf_round:"x->>'p_round'",dme_tf_list:"x->>'p_round'",dme_tf_who:"x->>'p_round',x->>'p_code',x->>'p_key'",dme_submit_tf:"x->>'p_round',x->>'p_code',x->>'p_key',x->'p_answers'"}[fn];
+   if(u.pathname.startsWith('/rest/v1/rpc/')&&A)return r.fulfill({status:200,headers:H,body:sql(`select ${fn}(${A}) from (select :'p'::jsonb x) s`,r.request().postData())})}
   if(u.pathname==='/rest/v1/rpc/dme_public_lists')return r.fulfill({status:200,headers:H,body:sql('select dme_public_lists()')||'{}'});
   if(u.pathname==='/rest/v1/rpc/dme_submit_obs'){sent=JSON.parse(r.request().postData()).p;return r.fulfill({status:200,headers:H,body:sql("select dme_submit_obs(:'p'::jsonb)",JSON.stringify(sent))})}
   if(u.pathname.startsWith('/storage/v1/object/dme-uploads/')){const k=decodeURIComponent(u.pathname.slice('/storage/v1/object/dme-uploads/'.length));uploads.push(k);return r.fulfill({status:200,headers:H,body:JSON.stringify({Key:'dme-uploads/'+k,Id:'x'})})}
@@ -75,4 +77,25 @@ const {chromium}=require('playwright');
  wsrow({stage:5,fbOpen:true,fbq:[{k:'cm',t:'Comments',type:'para',req:true}],regs:[]});await p.goto('file://'+site+'/index.html?fb=WTP');await p.waitForTimeout(2000);
  expect(!(await p.$('#fbform [name="fb-whomob"]')),'feedback: no registrations, no mobile box (as before)');
  sql("delete from dme_records where coll='workshops' and id='WTP'");
+ /* anonymous feedback on training (17_training_feedback.sql): made-up PGT, supervisor and round */
+ const tfClean=()=>sql("delete from dme_records where (coll='pgts' and id='PTF1') or (coll='faculty' and id='FTF1') or (coll='sups' and id='STF1') or (coll='tfb' and id='TFT')");tfClean();
+ sql(`insert into dme_records(coll,id,ord,data) values('pgts','PTF1',0,'{"id":"PTF1","name":"Zeta Madeup","spec":"Cardiology","code":"PGT/98/7/65","mobile":"0300-9876501","reg":"Verified"}'),('faculty','FTF1',0,'{"id":"FTF1","title":"Dr.","name":"Omega Madeup"}'),('sups','STF1',0,'{"id":"STF1","pid":"PTF1","fid":"FTF1","from":"2025-01-01"}'),
+  ('tfb','TFT',0,'${JSON.stringify({id:'TFT',title:'Test round',open:true,from:'2020-01-01',q:[{k:'sup_all',t:'Overall, your supervisor',type:'scale',min:1,max:5,req:true,section:'Your supervisor',opts:[]},{k:'wb_c',t:'Anything else',type:'para',section:'Wellbeing',opts:[]}],done:{},resp:[]})}')`);
+ await p.goto('file://'+site+'/index.html?tfb=TFT');await p.waitForTimeout(2000);
+ expect(/Your answers are anonymous/.test(await p.textContent('main')),'training feedback: form opens from the link');
+ await p.fill('#tf-q','Zeta Mad');await p.waitForTimeout(200);await p.click('[data-tfpick="PGT/98/7/65"]');await p.waitForTimeout(200);
+ await p.fill('#tfid [name="key"]','03001234000');await p.click('[data-act="tfp-who"]');await p.waitForTimeout(800);
+ expect(/does not match our record/.test(await p.$eval('#tferr',e=>e.textContent)),'training feedback: the database refuses a wrong number');
+ await p.fill('#tfid [name="key"]','+92 300 9876501');await p.click('[data-act="tfp-who"]');await p.waitForTimeout(800);
+ expect((await p.textContent('#tfform')).includes('Dr. Omega Madeup'),'training feedback: right number; the supervisor is shown');
+ await p.check('#tfform input[type=radio][value="2"]');await p.fill('#tfform textarea','A made-up remark.');await p.click('[data-act="tfp-go"]');await p.waitForTimeout(800);
+ expect(await p.isVisible('#tf-thanks'),'training feedback: sent');
+ const tr=JSON.parse(sql("select data from dme_records where coll='tfb' and id='TFT'"));const tj=JSON.stringify(tr.resp);
+ expect(tr.done.PTF1===true&&tr.resp.length===1&&tr.resp[0].sup==='Dr. Omega Madeup'&&tr.resp[0].unit==='Cardiology'&&String(tr.resp[0].a.sup_all)==='2','training feedback: a tick for the PGT; the answer with supervisor and department');
+ expect(!/Zeta|9876501|98\/7\/65|PTF1|"at"/.test(tj),'training feedback: no name, number, code, id or time in the answer: '+tj);
+ await p.goto('file://'+site+'/index.html?tfb=TFT');await p.waitForTimeout(2000);await p.fill('#tf-q','Zeta');await p.waitForTimeout(200);await p.click('[data-tfpick="PGT/98/7/65"]');await p.fill('#tfid [name="key"]','03009876501');await p.click('[data-act="tfp-who"]');await p.waitForTimeout(800);
+ expect(/already sent feedback/.test(await p.textContent('main')),'training feedback: one response per PGT per round');
+ sql("update dme_records set data=jsonb_set(data,'{open}','false') where coll='tfb' and id='TFT'");await p.goto('file://'+site+'/index.html?tfb=TFT');await p.waitForTimeout(2000);
+ expect(/round is closed/.test(await p.textContent('main')),'training feedback: closed round');
+ tfClean();
  await b.close()})();
