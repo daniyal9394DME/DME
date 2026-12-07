@@ -7572,7 +7572,7 @@ setInterval(dayCheck,60000);document.addEventListener("visibilitychange",()=>{if
 {const _c=closeSheet;closeSheet=function(){_c();if(UI.dayStale){UI.dayStale=0;setTimeout(render,0)}}}
 
 /* 3 · new version available */
-const APP_BUILD="46bbfbe40072";
+const APP_BUILD="694269261ae1";
 let VER={seen:0,shown:0};
 function verCheck(force){if(typeof LIVE==="undefined"||!LIVE||APP_BUILD.indexOf("_")===0||VER.shown)return;const t=Date.now();if(!force&&t-VER.seen<10*60000)return;VER.seen=t;
  fetch("index.html?vc="+t,{cache:"no-store"}).then(r=>r.ok?r.text():"").then(h=>{const m=h.match(/const APP_BUILD="([0-9a-f]{8,})"/);if(m&&m[1]!==APP_BUILD)verNew()}).catch(()=>{})}
@@ -10496,6 +10496,7 @@ const lkLabel=id=>{const r=lkCfg().rows.find(x=>id.startsWith(x.k)&&/^\d+$/.test
 const lkCur=id=>lkAll().find(a=>a.lk===id&&!a.end);
 const lkWho=a=>a?(a.pid?(()=>{const p=DB.pgts.find(x=>x.id===a.pid);return p?"Dr. "+p.name:a.name||"PGT"})():a.name||"—"):"";
 const lkPgt=a=>a&&a.pid?DB.pgts.find(x=>x.id===a.pid):null;
+const lkMob=a=>{if(!a)return"";const p=lkPgt(a);return a.mobile||(p?p.mobile||p.mobile2||"":"")};
 function lkState(id){if(lkCfg().off.includes(id)&&!lkCur(id))return"Out of order";const a=lkCur(id);if(!a)return"Vacant";return a.dep?"Allotted":"Deposit pending"}
 const LK_PILL={Vacant:"p-done",Allotted:"p-ric","Deposit pending":"p-pend","Out of order":"p-bad"};
 const LK_COL={Vacant:"var(--line)",Allotted:"var(--ok)","Deposit pending":"var(--gold)","Out of order":"var(--bad)"};
@@ -10525,7 +10526,7 @@ function lkPastHtml(){const L=lkAll().filter(a=>a.end).sort((a,b)=>String(b.end.
  return`<details class="panel"><summary><b>Past allotments (${L.length})</b></summary><div class="tblwrap"><table id="lk-past"><thead><tr><th>Locker</th><th>Allotted to</th><th>From</th><th>Given back</th><th>Deposit</th></tr></thead><tbody>
  ${L.map(a=>`<tr><td>${esc(lkLabel(a.lk))}</td><td>${esc(lkWho(a))}</td><td>${fd(a.from)}</td><td>${fd(a.end.on)}</td><td>${a.dep?`${esc(a.end.how||"")}${+a.end.amt?" "+pkr(a.end.amt):""}${a.end.note?`<div class="subt">${esc(a.end.note)}</div>`:""}`:"none paid"}</td></tr>`).join("")}</tbody></table></div></details>`}
 EXPORTS.lockers=()=>({file:`Lockers ${iso(TODAY)}`,sheets:[
- sheetFrom("Lockers",lkIds().map(id=>{const a=lkCur(id),p=lkPgt(a);return{"Locker":lkLabel(id),"Status":lkState(id),"Allotted to":a?lkWho(a):"","Specialty":p?p.spec:a?a.spec||"":"","Mobile":p?p.mobile||"":a?a.mobile||"":"","Since":a?a.from||"":"","Deposit (PKR)":a&&a.dep?+a.dep.amt:"","Deposit date":a&&a.dep?a.dep.on:"","Receipt":a&&a.dep?a.dep.rcpt||"":"","Keys":a?a.keys||1:""}})),
+ sheetFrom("Lockers",lkIds().map(id=>{const a=lkCur(id),p=lkPgt(a);return{"Locker":lkLabel(id),"Status":lkState(id),"Allotted to":a?lkWho(a):"","Specialty":a?a.spec||(p?p.spec:""):"","Mobile":a?lkMob(a):"","Since":a?a.from||"":"","Deposit (PKR)":a&&a.dep?+a.dep.amt:"","Deposit date":a&&a.dep?a.dep.on:"","Receipt":a&&a.dep?a.dep.rcpt||"":"","Keys":a?a.keys||1:""}})),
  sheetFrom("Past allotments",lkAll().filter(a=>a.end).map(a=>({"Locker":lkLabel(a.lk),"Allotted to":lkWho(a),"From":a.from,"Given back":a.end.on,"Deposit (PKR)":a.dep?+a.dep.amt:"","Deposit":a.dep?a.end.how||"":"","Refunded (PKR)":+a.end.amt||"","Note":a.end.note||""})))]});
 
 /* ---------- one locker ---------- */
@@ -10535,20 +10536,20 @@ function sheetLocker(id){const a=lkCur(id),st=lkState(id),can=!isViewer(),hist=l
   const C=lkCfg(),P=surPop().slice().sort((x,y)=>x.name.localeCompare(y.name)),has=new Set(lkAll().filter(x=>!x.end&&x.pid).map(x=>x.pid));
   return openSheet(`Allot locker ${lkLabel(id)}`,`${st==="Out of order"?`<div class="flag warn">This locker is marked out of order. <button type="button" class="btn small" data-act="lk-fix" data-lk="${id}">Mark as working</button></div>`:""}
   <label class="f"><span class="req">Allot to</span><select name="pid" id="lk-pid"><option value="">Choose a PGT…</option>${P.map(p=>`<option value="${p.id}">Dr. ${esc(p.name)} · ${esc(p.spec)}${has.has(p.id)?" (has a locker)":""}</option>`).join("")}<option value="__other">Someone else (not on the PGT list)</option></select></label>
-  <div id="lk-other" hidden style="display:grid;gap:10px"><label class="f"><span class="req">Name</span><input name="name"></label><div class="grid2"><label class="f">Mobile<input name="mobile" inputmode="tel"></label><label class="f">Department<input name="spec"></label></div></div>
+  <div id="lk-who" style="display:grid;gap:10px"><label class="f"><span class="req">Name</span><input name="name" id="lk-name" readonly placeholder="Filled in when you choose a PGT"></label><div class="grid2"><label class="f">Mobile<input name="mobile" id="lk-mob" inputmode="tel"></label><label class="f">Department<input name="spec" id="lk-spec"></label></div><p class="subt" id="lk-whonote" style="margin:0">Filled in from the PGT's record; correct them here if needed.</p></div>
   <div class="grid2"><label class="f">Allotted on<input type="date" name="from" value="${iso(TODAY)}"></label><label class="f">Keys given<input type="number" name="keys" min="0" max="5" value="1"></label></div>
   <fieldset class="pfsec" style="min-width:0"><legend>Security deposit</legend><label class="check2"><input type="checkbox" name="paid" id="lk-paid" checked> Deposit received now</label>
    <div class="grid2" id="lk-depf"><label class="f">Amount (PKR)<input type="number" name="amt" min="0" step="50" value="${C.dep}"></label><label class="f">Receipt no. <span class="h">optional</span><input name="rcpt"></label></div></fieldset>
   <label class="f">Note <span class="h">optional</span><input name="note"></label>${H}
   ${st!=="Out of order"?`<p style="margin:0"><button type="button" class="btn link" data-act="lk-broken" data-lk="${id}" style="padding:0">Mark this locker as out of order</button></p>`:""}`,()=>{
    const g=fv,er=t=>{document.getElementById("sheeterr").textContent=t;return false},pid=g("pid");
-   if(!pid)return er("Choose who gets the locker.");if(pid==="__other"&&g("name").length<3)return er("Write the name.");
+   if(!pid)return er("Choose who gets the locker.");if(pid==="__other"&&g("name").length<3)return er("Write the name.");const pp=pid==="__other"?null:DB.pgts.find(x=>x.id===pid);
    const paid=document.getElementById("lk-paid").checked,amt=+g("amt");if(paid&&!(amt>=0))return er("Write the deposit amount.");
-   const n={id:uid("LK"),lk:id,pid:pid==="__other"?"":pid,name:pid==="__other"?g("name"):"",mobile:pid==="__other"?g("mobile"):"",spec:pid==="__other"?g("spec"):"",from:g("from")||iso(TODAY),keys:+g("keys")||0,
+   const n={id:uid("LK"),lk:id,pid:pid==="__other"?"":pid,name:pid==="__other"?g("name"):"",mobile:g("mobile")||(pp?pp.mobile||pp.mobile2||"":""),spec:g("spec")||(pp?pp.spec||"":""),from:g("from")||iso(TODAY),keys:+g("keys")||0,
     dep:paid?{amt,on:g("from")||iso(TODAY),rcpt:g("rcpt"),by:ME}:null,end:null,note:g("note"),at:new Date().toISOString(),by:ME,log:[]};
    lkAll().push(n);lkLog(n,`allotted to ${lkWho(n)}${paid?`, deposit ${pkr(amt)} received`:", deposit not yet paid"}`);toast(`Locker ${lkLabel(id)} allotted`)},"Allot")}
  const p=lkPgt(a);
- openSheet(`Locker ${lkLabel(id)}`,`<div class="flag" style="display:grid;gap:2px"><b>${p?`<a href="#pgt-${p.id}">Dr. ${esc(p.name)}</a>`:esc(a.name||"")}</b><span class="subt">${esc(p?p.spec:a.spec||"")}${(p?p.mobile:a.mobile)?" · "+esc(p?p.mobile:a.mobile):""}</span><span>Since ${fd(a.from)} · ${a.keys||0} key${a.keys===1?"":"s"}${a.note?` · ${esc(a.note)}`:""}</span></div>
+ openSheet(`Locker ${lkLabel(id)}`,`<div class="flag" style="display:grid;gap:2px"><b>${p?`<a href="#pgt-${p.id}">Dr. ${esc(p.name)}</a>`:esc(a.name||"")}</b><span class="subt">${esc(a.spec||(p?p.spec:""))}${lkMob(a)?" · "+esc(lkMob(a)):""}</span><span>Since ${fd(a.from)} · ${a.keys||0} key${a.keys===1?"":"s"}${a.note?` · ${esc(a.note)}`:""}</span></div>
   ${lkGone(a)?`<div class="flag warn">This PGT has left training or paused. Get the key back and settle the deposit.</div>`:""}
   <fieldset class="pfsec" style="min-width:0"><legend>Security deposit</legend>${a.dep?`<p style="margin:0">${pkr(a.dep.amt)} received on ${fd(a.dep.on)}${a.dep.rcpt?`, receipt ${esc(a.dep.rcpt)}`:""}.</p>`
    :can?`<p style="margin:0" class="d-amber">Not paid yet.</p><div class="grid2"><label class="f">Amount (PKR)<input type="number" name="amt" min="0" step="50" value="${lkCfg().dep}"></label><label class="f">Received on<input type="date" name="on" value="${iso(TODAY)}"></label></div><label class="f">Receipt no. <span class="h">optional</span><input name="rcpt"></label><button type="button" class="btn small primary" data-act="lk-dep" data-id="${a.id}" style="justify-self:start">Deposit received</button>`:`<p style="margin:0">Not paid yet.</p>`}</fieldset>
@@ -10569,7 +10570,9 @@ document.addEventListener("click",e=>{const t=e.target.closest("[data-lk],[data-
   const how=L.dep?fv("how"):"",ramt=L.dep?(how==="Refunded"?+fv("ramt"):0):0;if(L.dep&&how==="Refunded"&&!(ramt>=0))return er("Write the amount refunded.");
   L.end={on,how:how.replace(/ \(.*\)$/,""),amt:ramt,note:[how.match(/\((.*)\)/)?.[1],fv("enote")].filter(Boolean).join("; "),by:ME};
   lkLog(L,`given back by ${lkWho(L)}${L.dep?`; deposit ${how.toLowerCase()}${ramt?" "+pkr(ramt):""}`:""}`);persist();toast(`Locker ${lkLabel(L.lk)} is vacant`);closeSheet();return render()}},true);
-document.addEventListener("change",e=>{if(e.target.id==="lk-pid"){const o=document.getElementById("lk-other");if(o)o.hidden=e.target.value!=="__other"}
+document.addEventListener("change",e=>{if(e.target.id==="lk-pid"){const v=e.target.value,p=v&&v!=="__other"?DB.pgts.find(x=>x.id===v):null,$=i=>document.getElementById(i);
+  if($("lk-name")){$("lk-name").value=p?"Dr. "+p.name:"";$("lk-name").readOnly=v!=="__other";$("lk-mob").value=p?p.mobile||p.mobile2||"":"";$("lk-spec").value=p?p.spec||"":"";
+   $("lk-name").placeholder=v==="__other"?"Full name":"Filled in when you choose a PGT";$("lk-whonote").textContent=v==="__other"?"Someone not on the PGT list: write their details.":p&&!(p.mobile||p.mobile2)?"No mobile number in this PGT's record: write it here.":"Filled in from the PGT's record; correct them here if needed.";if(v==="__other")$("lk-name").focus()}}
  if(e.target.id==="lk-paid"){const d=document.getElementById("lk-depf");if(d)d.hidden=!e.target.checked}});
 function sheetLkSet(){const C=lkCfg();
  openSheet("Locker settings",`<label class="f">Place<input name="place" value="${esc(C.place)}"></label><label class="f">Security deposit (PKR)<input type="number" name="dep" min="0" step="50" value="${C.dep}"></label>
@@ -10587,6 +10590,45 @@ function sheetLkSet(){const C=lkCfg();
 {const i=NAVG.findIndex(n=>n[1]==="rotating");if(i>=0&&!NAVG.some(n=>n[1]==="lockers"))NAVG.splice(i+1,0,[NAVG[i][0],"lockers","Lockers"])}
 if(typeof NAV_ICON==="object"&&NAV_ICON)NAV_ICON.lockers=NAV_ICON.credentials||NAV_ICON.status||"";
 if(typeof HC_LIST==="object"&&HC_LIST)HC_LIST.lockers="vLockers";
+/* =====================================================================
+   P85 · ASK FOR A TASK UPDATE BY NOTIFICATION
+   "Ask for an update" on a task now offers a notification (the bell in
+   the app, and the phone if the person has turned phone notifications
+   on), WhatsApp, or both. It sets t.asked as the WhatsApp request does,
+   so the existing "task_ask" notification (p69.js, and dme_push_pending
+   in 10_push.sql) goes out; the reply comes back as "task_reply".
+   t.asked.via: "app" or "app+wa" (older requests have none: WhatsApp).
+   The Tasks page also asks everyone with late tasks at once.
+   ===================================================================== */
+const tnLate=()=>visibleTasks().filter(t=>t.status!=="Done"&&t.assignee&&t.assignee!==ME&&tOverdue(t)&&!taskAsked(t));
+function tnAsk(t,via){t.asked={at:new Date().toISOString(),by:ME,via};tlog(t,`Update requested from ${t.assignee} by notification`);log(`Task "${t.title}": update requested from ${t.assignee} by notification`,"task-"+t.id)}
+function sheetTaskAsk(t){const st=staffOf(t.assignee),num=st&&st.mobile;
+ openSheet("Ask for an update",`<p class="subt" style="margin:0">From <b>${esc(t.assignee)}</b> on “${esc(t.title)}”.</p>
+  <div class="f"><span>How</span><div class="chips srad" style="display:grid;gap:6px">
+   <label class="chip"><input type="radio" name="how" value="app" checked> Notification: in the app, and on their phone</label>
+   <label class="chip"><input type="radio" name="how" value="app+wa"> Notification and WhatsApp</label>
+   <label class="chip"><input type="radio" name="how" value="wa"> WhatsApp only</label></div></div>
+  <p class="subt" style="margin:0">The notification shows under the bell when ${esc(firstName(t.assignee))} opens the app. It reaches their phone if they have turned on phone notifications (bell → “On my phone”).${num?"":` No WhatsApp number is saved for ${esc(t.assignee)}.`}</p>`,()=>{
+  const how=(document.querySelector('#sheetform [name="how"]:checked')||{}).value||"app";
+  if(how==="wa"){setTimeout(()=>sheetTaskWa(t,"ask"),0);return true}
+  tnAsk(t,how);toast(`${firstName(t.assignee)} will get a notification`);
+  if(how==="app+wa")setTimeout(()=>{sheetTaskWa(t,"ask");/* the WhatsApp form sets t.asked again; keep that it also went as a notification */
+   const S=SHEET;if(S){const f=S.onSave;S.onSave=()=>{const r=f();if(r!==false&&t.asked)t.asked.via="app+wa";return r}}},0);return true},"Ask")}
+/* the button on the task page asks how; the WhatsApp form stays for "WhatsApp only" */
+document.addEventListener("click",e=>{const b=e.target.closest('[data-act="tw-ask"]');if(!b||!DB||isViewer())return;const t=visibleTasks().find(x=>x.id===route.id);if(!t)return;
+ e.preventDefault();e.stopImmediatePropagation();sheetTaskAsk(t)},true);
+/* say how the request went */
+{const _v=vTask;vTask=function(){let h=_v();const t=visibleTasks().find(x=>x.id===route.id);const a=t&&taskAsked(t);if(!a||t.assignee===ME)return h;
+ const how=a.via==="app"?" by notification":a.via==="app+wa"?" by notification and WhatsApp":" on WhatsApp";
+ return h.replace(`<div class="flag info">Update requested from ${esc(t.assignee)} on ${fdt(a.at)}; no reply yet.</div>`,`<div class="flag info" id="tn-asked">Update requested from ${esc(t.assignee)}${how} on ${fdt(a.at)}; no reply yet.</div>`)}}
+/* tasks page: ask everyone with late tasks */
+{const _v=vTasks;vTasks=function(){const h=_v();if(isViewer())return h;const L=tnLate();if(!L.length)return h;
+ return h.replace('<button class="btn primary" data-act="t-new">New task</button>',`<button class="btn" data-act="tn-late">Ask for updates on ${L.length} late task${L.length===1?"":"s"}</button><button class="btn primary" data-act="t-new">New task</button>`)}}
+document.addEventListener("click",e=>{const b=e.target.closest('[data-act="tn-late"]');if(!b||!DB||isViewer())return;e.preventDefault();e.stopImmediatePropagation();const L=tnLate();if(!L.length)return;
+ openSheet("Ask for updates on late tasks",`<p class="subt" style="margin:0">Each person gets a notification for each of their late tasks (in the app, and on their phone if turned on).</p>
+  <div style="display:grid;gap:6px">${L.map(t=>`<label class="check2"><input type="checkbox" name="tn" value="${esc(t.id)}" checked> <span><b>${esc(t.assignee)}</b>: ${esc(t.title)} <span class="subt">· due ${fd(t.due)}</span></span></label>`).join("")}</div>`,()=>{
+  const ids=[...document.querySelectorAll('#sheetform [name="tn"]:checked')].map(x=>x.value);if(!ids.length){document.getElementById("sheeterr").textContent="Tick at least one task.";return false}
+  ids.forEach(id=>{const t=DB.tasks.find(x=>x.id===id);if(t)tnAsk(t,"app")});toast(`${ids.length} update request${ids.length===1?"":"s"} sent as notifications`);return true},"Send notifications")});
 
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{
