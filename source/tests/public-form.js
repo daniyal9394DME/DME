@@ -18,7 +18,7 @@ const {chromium}=require('playwright');
   if(u.pathname==='/rest/v1/rpc/dme_public_form'){const q=JSON.parse(r.request().postData());return r.fulfill({status:200,headers:H,body:sql(`select dme_public_form('${q.p_kind}','${q.p_id}')`)})}
   if(u.pathname==='/rest/v1/rpc/dme_fb_track')return r.fulfill({status:200,headers:H,body:sql("select to_jsonb(dme_fb_track((:'p'::jsonb)->>'p_id'))",r.request().postData())});
   if(u.pathname==='/rest/v1/rpc/dme_submit_fb2')return r.fulfill({status:200,headers:H,body:sql("select dme_submit_fb2(x->>'p_id',x->'p_answers',x->>'p_mobile',coalesce((x->>'p_force')::boolean,false)) from (select :'p'::jsonb x) s",r.request().postData())});
-  {const fn=u.pathname.split('/').pop(),A={dme_tf_round:"x->>'p_round'",dme_tf_list:"x->>'p_round'",dme_tf_who:"x->>'p_round',x->>'p_code',x->>'p_key'",dme_submit_tf:"x->>'p_round',x->>'p_code',x->>'p_key',x->'p_answers'"}[fn];
+  {const fn=u.pathname.split('/').pop(),A={dme_tf_round:"x->>'p_round'",dme_tf_list:"x->>'p_round'",dme_tf_who:"x->>'p_round',x->>'p_code',x->>'p_key'",dme_submit_tf:"x->>'p_round',x->>'p_code',x->>'p_key',x->'p_answers'",dme_sf_round:"x->>'p_round'",dme_sf_list:"x->>'p_round'",dme_sf_who:"x->>'p_round',x->>'p_fid',x->>'p_key'",dme_submit_sf:"x->>'p_round',x->>'p_fid',x->>'p_key',x->>'p_pid',x->'p_answers'",dme_brev_get:"x->>'p_id',x->>'p_key'",dme_brev_submit:"x->>'p_id',x->>'p_key',x->>'p_by',x->'p_ans'"}[fn];
    if(u.pathname.startsWith('/rest/v1/rpc/')&&A)return r.fulfill({status:200,headers:H,body:sql(`select ${fn}(${A}) from (select :'p'::jsonb x) s`,r.request().postData())})}
   if(u.pathname==='/rest/v1/rpc/dme_public_lists')return r.fulfill({status:200,headers:H,body:sql('select dme_public_lists()')||'{}'});
   if(u.pathname==='/rest/v1/rpc/dme_submit_obs'){sent=JSON.parse(r.request().postData()).p;return r.fulfill({status:200,headers:H,body:sql("select dme_submit_obs(:'p'::jsonb)",JSON.stringify(sent))})}
@@ -98,4 +98,30 @@ const {chromium}=require('playwright');
  sql("update dme_records set data=jsonb_set(data,'{open}','false') where coll='tfb' and id='TFT'");await p.goto('file://'+site+'/index.html?tfb=TFT');await p.waitForTimeout(2000);
  expect(/round is closed/.test(await p.textContent('main')),'training feedback: closed round');
  tfClean();
+ /* supervisors' feedback and the weekly attendance review (18_sup_feedback_bio_review.sql): made-up people */
+ const sfClean=()=>sql("delete from dme_records where (coll='pgts' and id in ('PSF1','PSF2')) or (coll='faculty' and id='FSF1') or (coll='sups' and id in ('SSF1','SSF2')) or (coll='sfb' and id='SFT') or (coll='biorev' and id='BRT')");sfClean();
+ sql(`insert into dme_records(coll,id,ord,data) values('pgts','PSF1',0,'{"id":"PSF1","name":"Eta Madeup","spec":"Cardiology","program":"FCPS","code":"PGT/98/7/66","reg":"Verified"}'),('pgts','PSF2',0,'{"id":"PSF2","name":"Theta Madeup","spec":"Cardiology","code":"PGT/98/7/67","reg":"Verified"}'),
+  ('faculty','FSF1',0,'{"id":"FSF1","title":"Dr.","name":"Iota Madeup","mobile":"0333-7654301"}'),('sups','SSF1',0,'{"id":"SSF1","pid":"PSF1","fid":"FSF1"}'),('sups','SSF2',0,'{"id":"SSF2","pid":"PSF2","fid":"FSF1","to":"2025-01-01"}'),
+  ('sfb','SFT',0,'${JSON.stringify({id:'SFT',title:'Test supervisors round',open:true,from:'2020-01-01',q:[{k:'all',t:'Overall performance',type:'scale',min:1,max:5,req:true,section:'Overall',opts:[]}],resp:[]})}'),
+  ('biorev','BRT',0,'${JSON.stringify({id:'BRT',key:'k3y0123456789abcdef',spec:'Cardiology',from:'2026-11-30',to:'2026-12-06',rows:[{pid:'PSF1',n:'Eta Madeup',no:'901',days:[{d:'2026-12-01',s:'Absent',i:'',o:'',h:null,w:'',x:''},{d:'2026-12-02',s:'Present',i:'08:00',o:'14:00',h:6,w:'',x:''}]}],ans:{}})}')`);
+ await p.goto('file://'+site+'/index.html?sfb=SFT');await p.waitForTimeout(2000);
+ await p.fill('#sf-q','Iota');await p.waitForTimeout(200);await p.click('[data-sfpick="FSF1"]');await p.fill('#sfid [name="key"]','03001234000');await p.click('[data-act="sfp-who"]');await p.waitForTimeout(800);
+ expect(/does not match our record/.test(await p.$eval('#sferr',e=>e.textContent)),'supervisor feedback: the database refuses a wrong number');
+ await p.fill('#sfid [name="key"]','03337654301');await p.click('[data-act="sfp-who"]');await p.waitForTimeout(800);
+ expect(await p.$$eval('[data-sfpgt]',x=>x.map(y=>y.dataset.sfpgt).join())==='PSF1','supervisor feedback: only their current PGT is listed');
+ await p.click('[data-sfpgt="PSF1"]');await p.waitForTimeout(200);await p.check('#sfform input[type=radio][value="4"]');await p.click('[data-act="sfp-go"]');await p.waitForTimeout(800);
+ expect(/Saved/.test(await p.textContent('#sflist')),'supervisor feedback: saved');
+ const sr=JSON.parse(sql("select data from dme_records where coll='sfb' and id='SFT'"));
+ expect(sr.resp.length===1&&sr.resp[0].pid==='PSF1'&&sr.resp[0].fid==='FSF1'&&String(sr.resp[0].a.all)==='4'&&sr.resp[0].pgt==='Eta Madeup','supervisor feedback: saved with the PGT and supervisor');
+ await p.goto('file://'+site+'/index.html?brev=BRT.wrongkey');await p.waitForTimeout(2000);
+ expect(/link is not valid/.test(await p.textContent('main')),'weekly review: a wrong key is refused');
+ await p.goto('file://'+site+'/index.html?brev=BRT.k3y0123456789abcdef');await p.waitForTimeout(2000);
+ expect(/Eta Madeup/.test(await p.textContent('#brevform')),'weekly review: the focal person sees the week');
+ await p.selectOption('#brevform select[name="w|PSF1|2026-12-01"]','Night duty');await p.fill('#brevform [name="by"]','Dr. Kappa Madeup');await p.click('[data-act="brp-go"]');await p.waitForTimeout(800);
+ expect(await p.isVisible('#brev-thanks'),'weekly review: sent');
+ const br=JSON.parse(sql("select data from dme_records where coll='biorev' and id='BRT'"));
+ expect(br.ans['PSF1|2026-12-01'].w==='Night duty'&&br.ansBy==='Dr. Kappa Madeup'&&br.key==='k3y0123456789abcdef','weekly review: answers saved; the key kept');
+ sql("update dme_records set data=jsonb_set(data,'{closed}','true') where coll='biorev' and id='BRT'");await p.goto('file://'+site+'/index.html?brev=BRT.k3y0123456789abcdef');await p.waitForTimeout(2000);
+ expect(/closed this review/.test(await p.textContent('main')),'weekly review: closed');
+ sfClean();
  await b.close()})();
