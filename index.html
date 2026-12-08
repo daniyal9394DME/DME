@@ -7587,7 +7587,7 @@ setInterval(dayCheck,60000);document.addEventListener("visibilitychange",()=>{if
 {const _c=closeSheet;closeSheet=function(){_c();if(UI.dayStale){UI.dayStale=0;setTimeout(render,0)}}}
 
 /* 3 · new version available */
-const APP_BUILD="92d521f64140";
+const APP_BUILD="c4eb5950ba92";
 let VER={seen:0,shown:0};
 function verCheck(force){if(typeof LIVE==="undefined"||!LIVE||APP_BUILD.indexOf("_")===0||VER.shown)return;const t=Date.now();if(!force&&t-VER.seen<10*60000)return;VER.seen=t;
  fetch("index.html?vc="+t,{cache:"no-store"}).then(r=>r.ok?r.text():"").then(h=>{const m=h.match(/const APP_BUILD="([0-9a-f]{8,})"/);if(m&&m[1]!==APP_BUILD)verNew()}).catch(()=>{})}
@@ -10936,14 +10936,17 @@ function bioNamesLine(){const s=BIO.st;if(!s||s.error)return"";const keys=(s.key
  else parts.push(`The office computer last checked the machine on ${when}.`);
  if(!i.version||i.version<"1.1"){bad=true;parts.push("It runs an older bridge that does not put names on the machine: download the new bridge program from the office computer section of this page and restart the bridge.")}
  else if(i.nameerr){bad=true;parts.push(`Names could not be put on the machine: ${esc(i.nameerr)}.`)}
- else if(i.named!=null)parts.push(i.pending?`${i.pending} name${i.pending===1?"":"s"} still waiting.`:"All names are on the machine.");
+ else if(i.named!=null){const L=((DB.settings.bio||{}).people||[]).filter(x=>!x.off),off=BPU.ok&&i.version<"1.3"?L.filter(x=>bioPersonOnMachine(x)!=="yes"):[];
+  parts.push(i.pending?`${i.pending} name${i.pending===1?"":"s"} still waiting.`:off.length?`It says the names were written, but the machine's list does not show ${off.length===1?"one of them":off.length+" of them"} yet.`:"All names are on the machine.");if(off.length)bad=true}
+ if(Array.isArray(i.notkept)&&i.notkept.length){bad=true;parts.push(`The machine answered but did not keep number${i.notkept.length===1?"":"s"} ${i.notkept.map(esc).join(", ")}. It tries again every round. If this stays, make sure nobody has the machine's menu open, then restart the machine.`)}
  if(Array.isArray(i.refused)&&i.refused.length){bad=true;parts.push(`The machine refused number${i.refused.length===1?"":"s"} ${i.refused.map(r=>esc(r[0])).join(", ")} (${esc(String(i.refused[0][1]||""))}).`)}
- if(i.version==="1.1")parts.push(`<span class="subt">A newer bridge (1.2) reports here why a name could not be put on the machine.</span>`);
+ if(i.version&&i.version>="1.1"&&i.version<"1.3"){const base=(typeof pubBase==="function"?pubBase():location.origin+location.pathname).replace(/[^/]*$/,"");
+  parts.push(`<span class="subt">The office computer runs bridge ${esc(i.version)}. Bridge 1.3 checks that the machine really kept each name, adds new people a second way if needed, and keeps this list up to date. Download the <a href="${esc(base)}dme-bridge.py" download>new bridge program</a>, replace the old file in its folder (the settings file stays), then close and reopen the bridge window.</span>`)}
  return`<div class="${bad?"flag":"subt"}" id="biop-state" style="margin:0">${parts.join(" ")}</div>`}
 {const _p=bioPeoplePanel;bioPeoplePanel=function(){let h=_p();const L=(DB.settings&&DB.settings.bio&&DB.settings.bio.people)||[];
  if(typeof LIVE!=="undefined"&&LIVE){bioStatus();bioUsersLoad()}else{BIO.users=DB.bioUsers||BIO.users||[];BPU.ok=true}
  if(L.length){h=h.replace("<th>On the machine</th>","<th>Name on the machine</th><th>On the machine now</th>");
-  L.forEach(x=>{const st=x.off?"":bioPersonOnMachine(x),pill=st==="yes"?'<span class="pill p-ric">Yes</span>':st==="name"?'<span class="pill p-pause">Yes, name being corrected</span>':st==="no"?'<span class="pill p-bad">Not yet</span>':st===null?'<span class="subt">checking…</span>':"";
+  L.forEach(x=>{const st=x.off?"":bioPersonOnMachine(x),pill=st==="yes"?'<span class="pill p-ric">Yes</span>':st==="name"?'<span class="pill p-pause">Yes, under an older name</span>':st==="no"?'<span class="pill p-bad">Not yet</span>':st===null?'<span class="subt">checking…</span>':"";
    const cell=`<td class="code">${esc(bioPersonName(x))}</td>`,i=h.indexOf(cell);if(i>=0)h=h.slice(0,i+cell.length)+`<td data-biop-on="${esc(x.no)}">${pill}</td>`+h.slice(i+cell.length)})}
  const line=L.some(x=>!x.off)?bioNamesLine():"";
  if(line)h=h.replace('</h3>','</h3>'+line);

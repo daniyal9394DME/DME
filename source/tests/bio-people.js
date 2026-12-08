@@ -27,9 +27,16 @@ expect(/Not yet/.test(await d.textContent('[data-biop-on="3"]')),'not on the mac
 await d.evaluate(()=>{DB.bioUsers=[{u:'3',n:'IMRAN AHMED DMET',sn:'X'}];render()});await d.waitForTimeout(200);
 expect(/^Yes$/.test((await d.textContent('[data-biop-on="3"]')).trim()),'on the machine with that name: "Yes"');
 await d.evaluate(()=>{DB.bioUsers=[{u:'3',n:'OLD NAME',sn:'X'}];render()});await d.waitForTimeout(200);
-expect(/name being corrected/.test(await d.textContent('[data-biop-on="3"]')),'number there with another name: "name being corrected"');
+expect(/under an older name/.test(await d.textContent('[data-biop-on="3"]')),'number there with another name: "under an older name"');
 await d.evaluate(()=>{BIO.st={keys:[{label:'PC',seen:new Date().toISOString(),info:{version:'1.2',named:0,pending:1,nameerr:null,refused:[['3','Cannot set user']]}}]};render()});await d.waitForTimeout(200);
 let ln=await d.textContent('#biop-state');expect(/last checked the machine/.test(ln)&&/1 name still waiting/.test(ln)&&/refused number 3 \(Cannot set user\)/.test(ln),'the office computer\'s last round: names waiting, numbers refused: '+ln.trim());
+// bridge 1.2 says all done, but the machine's list shows otherwise (as seen on the office computer): say so, offer 1.3
+await d.evaluate(()=>{DB.bioUsers=[{u:'3',n:'OLD NAME',sn:'X'}];BIO.st={keys:[{label:'PC',seen:new Date().toISOString(),info:{version:'1.2',named:0,pending:0,nameerr:null,refused:[]}}]};render()});await d.waitForTimeout(200);
+ln=await d.textContent('#biop-state');expect(!/All names are on the machine/.test(ln)&&/does not show/.test(ln)&&/Bridge 1.3/.test(ln)&&!!(await d.$('#biop-state a[href$="dme-bridge.py"]')),'bridge 1.2 "all done" but the machine disagrees: said plainly, new bridge offered');
+await d.evaluate(()=>{DB.bioUsers=[{u:'3',n:'OLD NAME',sn:'X'}];BIO.st={keys:[{label:'PC',seen:new Date().toISOString(),info:{version:'1.3',named:0,pending:1,notkept:['3'],nameerr:null,refused:[]}}]};render()});await d.waitForTimeout(200);
+ln=await d.textContent('#biop-state');expect(/did not keep number 3/.test(ln)&&!/Bridge 1.3 checks/.test(ln),'bridge 1.3: a name the machine did not keep is named');
+await d.evaluate(()=>{DB.bioUsers=[{u:'3',n:'IMRAN AHMED DMET',sn:'X'}];BIO.st={keys:[{label:'PC',seen:new Date().toISOString(),info:{version:'1.3',named:1,pending:0,notkept:[],nameerr:null,refused:[]}}]};render()});await d.waitForTimeout(200);
+expect(/All names are on the machine/.test(await d.textContent('#biop-state')),'bridge 1.3, all kept: "All names are on the machine"');
 await d.evaluate(()=>{BIO.st={keys:[{label:'PC',seen:new Date(Date.now()-3600e3).toISOString(),info:{version:'1.2',named:null,nameerr:'the machine did not give its list of people'}}]};render()});await d.waitForTimeout(200);
 ln=await d.textContent('#biop-state');expect(/over 30 minutes ago/.test(ln)&&/could not be put on the machine: the machine did not give its list of people/.test(ln),'no recent contact, and why names could not be sent, are shown');
 await d.evaluate(()=>{BIO.st={keys:[{label:'PC',seen:new Date().toISOString(),info:{version:'1.0'}}]};render()});await d.waitForTimeout(200);
