@@ -26,7 +26,7 @@ Options:
 """
 import datetime, json, os, sys, time, urllib.request, urllib.error, ssl, socket, traceback
 
-VERSION = "1.2"
+VERSION = "1.3"
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONF = os.path.join(HERE, "dme-bridge.json")
 STATE = os.path.join(HERE, "dme-bridge-state.json")
@@ -160,6 +160,45 @@ def write_names(conn, changes):
     return done, failed
 
 
+def check_names(conn, plan, roster, limit, failed):
+    """Reads the machine's list again after writing, so only names the machine really kept are counted.
+    Returns (users now or None, [changes still needed], [numbers the machine accepted but did not keep])."""
+    try:
+        now = conn.get_users() or []
+    except Exception:
+        return None, None, []
+    left = plan_names(now, roster, limit)
+    bad = {u for u, _ in failed}
+    ids = {c[1] for c in left}
+    return now, left, [c[1] for c in plan if c[1] in ids and c[1] not in bad]
+
+
+def add_by_template(conn, changes):
+    """Second way to add a new person (no fingerprints yet), for machines that answer the first way but do not keep it.
+    Never used for people already on the machine, so their fingerprints are never touched."""
+    try:
+        from zk.user import User
+    except Exception:
+        return 0
+    done = 0
+    conn.disable_device()
+    try:
+        for uid, uid_s, name, u in changes:
+            if u is not None:
+                continue
+            try:
+                conn.save_user_template(User(uid, name, 0, "", "", uid_s, 0), [])
+                done += 1
+            except Exception as e:
+                log(f"machine: second way to add number {uid_s} failed: {str(e)[:120]}")
+    finally:
+        try:
+            conn.enable_device()
+        except Exception:
+            pass
+    return done
+
+
 def punch_rows(records, since):
     out = []
     for a in records:
@@ -184,10 +223,8 @@ def cycle(cfg, state, test=False):
             raw_users = conn.get_users() or []
         except Exception:
             raw_users = None
-        if raw_users is not None and (test or state.get("users_sent") != today):
-            users = [{"u": str(u.user_id).strip(), "n": (u.name or "").strip()} for u in raw_users]
         # names from the app onto the machine (only if the machine's list was read, so nothing is overwritten by guess)
-        named, plan, failed, nameerr, roster_n = None, [], [], None, None
+        named, plan, failed, nameerr, roster_n, pending, notkept = None, [], [], None, None, 0, []
         if not cfg.get("sync_names", True):
             nameerr = "switched off in the bridge settings (sync_names)"
         elif raw_users is None:
@@ -199,20 +236,28 @@ def cycle(cfg, state, test=False):
                     raise RuntimeError("the app did not accept the bridge key: make a new one in Settings -> Biometric attendance and run --setup")
                 if isinstance(ro, dict) and isinstance(ro.get("list"), list):
                     roster_n = len(ro["list"])
-                    plan = plan_names(raw_users, ro["list"], name_limit(conn))
-                    if not test:
-                        named, failed = write_names(conn, plan)
+                    limit = name_limit(conn)
+                    plan = plan_names(raw_users, ro["list"], limit)
+                    pending = len(plan)
+                    if plan and not test:
+                        wrote, failed = write_names(conn, plan)
+                        now, left, notkept = check_names(conn, plan, ro["list"], limit, failed)
+                        if notkept and any(c[3] is None for c in plan if c[1] in notkept):
+                            if add_by_template(conn, [c for c in plan if c[1] in notkept]):
+                                now, left, notkept = check_names(conn, plan, ro["list"], limit, failed)
+                        if now is None:  # could not read the list again: trust what the machine answered
+                            named, pending = wrote, len(plan) - wrote
+                        else:
+                            raw_users = now  # the app sees the machine's list as it is now
+                            ids = {c[1] for c in left}
+                            named, pending = sum(1 for c in plan if c[1] not in ids), len(left)
                         if named:
-                            bad = {u for u, _ in failed}
-                            log(f"machine: {sum(1 for c in plan if c[3] is None and c[1] not in bad)} added, {sum(1 for c in plan if c[3] is not None and c[1] not in bad)} names corrected")
+                            ok = [c for c in plan if c[1] not in {c2[1] for c2 in (left or [])}] if now is not None else plan
+                            log(f"machine: {sum(1 for c in ok if c[3] is None)} added, {sum(1 for c in ok if c[3] is not None)} names corrected")
                         for uid_s, why in failed:
                             log(f"machine refused number {uid_s}: {why}")
-                        if named:  # the app sees the machine's list as it is now
-                            try:
-                                raw_users = conn.get_users() or raw_users
-                            except Exception:
-                                pass
-                            users = [{"u": str(u.user_id).strip(), "n": (u.name or "").strip()} for u in raw_users]
+                        if notkept:
+                            log(f"machine answered but did not keep number{'s' if len(notkept) > 1 else ''} {', '.join(notkept)}")
                 else:
                     nameerr = f"the app did not give the list of names ({str(ro)[:120]})"
             except Exception as e:
@@ -222,6 +267,9 @@ def cycle(cfg, state, test=False):
             if nameerr and state.get("names_warned") != today:
                 log(f"names not sent to the machine: {nameerr}")
                 state["names_warned"] = today
+        # the machine's list goes to the app every round, so the app always shows what is on the machine now
+        if raw_users is not None:
+            users = [{"u": str(u.user_id).strip(), "n": (u.name or "").strip()} for u in raw_users]
         # the machine's clock: put it right once a day if it is more than 2 minutes out
         drift = None
         try:
@@ -253,7 +301,7 @@ def cycle(cfg, state, test=False):
             log(f"the app did not accept the bridge key: {res}")
         return
     info = {"version": VERSION, "pc": cfg.get("label"), "ip": cfg["device_ip"], "stored": len(recs), "people": len(raw_users) if raw_users is not None else None,
-            "drift": drift, "named": named, "namelen": name_limit(conn), "pending": len(plan) - (named or 0),
+            "drift": drift, "named": named, "namelen": name_limit(conn), "pending": pending, "notkept": notkept[:20],
             "roster": roster_n, "nameerr": nameerr, "refused": [[u, w[:80]] for u, w in failed[:10]]}
     added = send(cfg, sn, rows, users, info)
     if recs:

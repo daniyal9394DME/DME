@@ -46,6 +46,7 @@ class _C:
     def set_user(s, uid=None, name="", privilege=0, password="", group_id="", user_id="", card=0):
         if uid is None: raise Exception("uid must be given")
         if user_id in s.m.get("refuse", []): raise Exception("Can't set user")
+        if user_id in s.m.get("ignore", []): s.m.setdefault("ignored", []).append(user_id); json.dump(s.m, open(F, "w")); return
         for r in s.m["users"]:
             if (r[2] if len(r) > 2 else None) == uid or r[0] == user_id:
                 if r[0] != user_id: raise Exception("would overwrite another user")
@@ -53,6 +54,9 @@ class _C:
         else:
             s.m["users"].append([user_id, name, uid, privilege, password, card])
         s.m.setdefault("writes", []).append([uid, user_id, name]); json.dump(s.m, open(F, "w"))
+    def save_user_template(s, user, fingers=[]):
+        if any(r[0] == user.user_id for r in s.m["users"]): raise Exception("already there")
+        s.m["users"].append([user.user_id, user.name, user.uid, user.privilege, user.password, user.card]); s.m.setdefault("templ", []).append(user.user_id); json.dump(s.m, open(F, "w"))
     def get_time(s): return datetime.datetime.now() + datetime.timedelta(seconds=s.m.get("drift", 0))
     def set_time(s, t): s.m["clock_set"] = t.isoformat(); json.dump(s.m, open(F, "w"))
     def disconnect(s): pass
@@ -60,6 +64,10 @@ class ZK:
     def __init__(s, ip, port=4370, timeout=60, password=0, force_udp=False, ommit_ping=False, **k):
         if ip == "10.0.0.99": raise Exception("timed out")
     def connect(s): return _C()
+`);
+ fs.writeFileSync(path.join(dir,'fake','zk','user.py'),`class User:
+    def __init__(s, uid, name, privilege, password="", group_id="", user_id="", card=0):
+        s.uid, s.name, s.privilege, s.password, s.group_id, s.user_id, s.card = uid, name, privilege, password, group_id, user_id, card
 `);
  const mach=path.join(dir,'machine.json'),now=new Date(),d=n=>{const x=new Date(now);x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
  fs.writeFileSync(mach,JSON.stringify({sn:'TEST-K50-001',drift:400,users:[['1','ZARA'],['2','ALI'],['77','VISITOR']],punches:[['1',d(-1)+' 08:02:10'],['1',d(-1)+' 15:31:00'],['2',d(-1)+' 08:40:00'],['77',d(-1)+' 09:00:00']]}));
@@ -131,7 +139,7 @@ class ZK:
  expect(/names corrected/.test(r.stdout),'the bridge window says so');
  sql(`update dme_records set data=jsonb_set(coalesce(data,'{}'::jsonb),'{bio}',coalesce(data->'bio','{}'::jsonb)||'{"tags":{"General Cardiology":"CARD"}}'::jsonb) where coll='meta' and id='settings'`);
  if(sql("select count(*) from dme_records where coll='meta' and id='settings'")==='1'){r=await run('--once');M=JSON.parse(fs.readFileSync(mach));expect(M.users.find(u=>u[0]==='11')[1]==='Zara Newname CARD','a tag changed in the app reaches the machine')}
- const st2=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_status()'));expect(st2.keys.some(x=>x.label==='Test PC 2'&&x.info&&x.info.version==='1.2'&&x.info.pending===0&&!x.info.nameerr),'status: bridge 1.2, names up to date');
+ const st2=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_status()'));expect(st2.keys.some(x=>x.label==='Test PC 2'&&x.info&&x.info.version==='1.3'&&x.info.pending===0&&!x.info.nameerr),'status: bridge 1.3, names up to date');
  // the machine refuses one number: the others are still written, punches still sent, the app is told (bridge 1.2)
  pg('PBX4','Third Person','Cardiac Surgery','14');pg('PBX5','Fourth Person','Cardiac Surgery','15');
  M=JSON.parse(fs.readFileSync(mach));M.refuse=['14'];M.punches.push(['11',d(0)+' 08:00:00']);fs.writeFileSync(mach,JSON.stringify(M));
@@ -145,7 +153,20 @@ class ZK:
  M.refuse=[];fs.writeFileSync(mach,JSON.stringify(M));r=await run('--once');M=JSON.parse(fs.readFileSync(mach));
  st3=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_status()')).keys.find(x=>x.label==='Test PC 2').info;
  expect(M.users.some(u=>u[0]==='14')&&st3.pending===0&&!st3.refused.length,'next round: added, nothing waiting');
- sql("delete from dme_records where coll='pgts' and id in ('PBX4','PBX5')");
+ // bridge 1.3: a machine that answers but does not keep a name. A new person is added the second way (no fingerprints
+ // yet); a name change it does not keep is reported, not counted as done; the machine's list goes to the app every round.
+ pg('PBX6','Fifth Person','Cardiac Surgery','16');sql(`update dme_records set data=jsonb_set(data,'{name}','"Zara Thirdname"') where coll='pgts' and id='PBX1'`);
+ M=JSON.parse(fs.readFileSync(mach));M.ignore=['16','11'];fs.writeFileSync(mach,JSON.stringify(M));
+ r=await run('--once');M=JSON.parse(fs.readFileSync(mach));
+ st3=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_status()')).keys.find(x=>x.label==='Test PC 2').info;
+ expect(M.users.some(u=>u[0]==='16'&&u[1]==='Fifth Person CS')&&(M.templ||[]).includes('16'),'a new person the machine did not keep is added the second way');
+ expect(!(M.templ||[]).includes('11')&&/Zara Newname/.test(M.users.find(u=>u[0]==='11')[1]),'a person already on the machine is never written the second way (fingerprints safe)');
+ expect(st3.pending===1&&JSON.stringify(st3.notkept)==='["11"]'&&/did not keep number 11/.test(r.stdout),'the app is told: number 11 answered but not kept, 1 waiting ('+JSON.stringify(st3)+')');
+ expect(/Zara Newname/.test(sql("select name from dme_bio_user where sn='TEST-K50-002' and uid='11'"))&&sql("select count(*) from dme_bio_user where sn='TEST-K50-002' and uid='16'")==='1','the app has the machine\'s list as it is now');
+ M.ignore=[];fs.writeFileSync(mach,JSON.stringify(M));r=await run('--once');M=JSON.parse(fs.readFileSync(mach));
+ st3=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_status()')).keys.find(x=>x.label==='Test PC 2').info;
+ expect(/Zara Thirdname/.test(M.users.find(u=>u[0]==='11')[1])&&st3.pending===0&&!st3.notkept.length&&/Zara Thirdname/.test(sql("select name from dme_bio_user where sn='TEST-K50-002' and uid='11'")),'next round: kept, nothing waiting, the app sees the new name');
+ sql("delete from dme_records where coll='pgts' and id in ('PBX4','PBX5','PBX6')");
  // ---- start over
  const pad=n=>String(n).padStart(2,'0'),loc=x=>`${x.getFullYear()}-${pad(x.getMonth()+1)}-${pad(x.getDate())} ${pad(x.getHours())}:${pad(x.getMinutes())}:${pad(x.getSeconds())}`;
  expect(JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_reset()')).error==='not_admin','only an Admin can start over');
