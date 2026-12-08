@@ -21,6 +21,10 @@ const py=['python3','python'].find(c=>{try{execFileSync(c,['--version']);return 
  // the stand-in app server: the bridge's calls go to the real functions
  const calls=[];const srv=http.createServer((req,res)=>{let b='';req.on('data',c=>b+=c);req.on('end',()=>{calls.push({url:req.url,h:req.headers,body:b});
   if(req.url==='/rest/v1/rpc/dme_bio_roster'){const q=JSON.parse(b);res.writeHead(200,{'content-type':'application/json'});return res.end(sql(`select dme_bio_roster(:'p'::jsonb->>'p_key')`,JSON.stringify(q)))}
+  const q0=b?JSON.parse(b):{},J=x=>{res.writeHead(200,{'content-type':'application/json'});res.end(x)};
+  if(req.url==='/rest/v1/rpc/dme_bio_cmd_next')return J(sql(`select dme_bio_cmd_next(:'p'::jsonb->>'p_key',:'p'::jsonb->>'p_ver')`,JSON.stringify(q0)));
+  if(req.url==='/rest/v1/rpc/dme_bio_cmd_done')return J(sql(`select dme_bio_cmd_done(:'p'::jsonb->>'p_key',(:'p'::jsonb->>'p_id')::bigint,(:'p'::jsonb->>'p_ok')::boolean,:'p'::jsonb->'p_result')`,JSON.stringify(q0)));
+  if(req.url==='/rest/v1/rpc/dme_bio_user_keep')return J(sql(`select dme_bio_user_keep(:'p'::jsonb->>'p_key',:'p'::jsonb->>'p_sn',:'p'::jsonb->'p_uids')`,JSON.stringify(q0)));
   if(req.url!=='/rest/v1/rpc/dme_bio_push'){res.writeHead(404);return res.end('{}')}const q=JSON.parse(b);
   const out=sql(`select dme_bio_push(:'p'::jsonb->>'p_key',:'p'::jsonb->>'p_sn',:'p'::jsonb->'p_rows',:'p'::jsonb->'p_users',:'p'::jsonb->'p_info')`,JSON.stringify(q));res.writeHead(200,{'content-type':'application/json'});res.end(out)})});
  await new Promise(r=>srv.listen(0,'127.0.0.1',r));const port=srv.address().port;
@@ -41,8 +45,8 @@ class _C:
     def get_attendance(s): return [_A(r[0], datetime.datetime.strptime(r[1], "%Y-%m-%d %H:%M:%S"), 1, 0) for r in s.m["punches"]]
     user_packet_size = 72
     def get_users(s): return [_U(i, r) for i, r in enumerate(s.m["users"])]
-    def disable_device(s): s.m["disabled"] = s.m.get("disabled", 0) + 1
-    def enable_device(s): s.m["enabled"] = s.m.get("enabled", 0) + 1; json.dump(s.m, open(F, "w"))
+    def disable_device(s): s.m["disabled"] = s.m.get("disabled", 0) + 1; s.m["disabled_now"] = 1
+    def enable_device(s): s.m["enabled"] = s.m.get("enabled", 0) + 1; s.m["disabled_now"] = 0; json.dump(s.m, open(F, "w"))
     def set_user(s, uid=None, name="", privilege=0, password="", group_id="", user_id="", card=0):
         if uid is None: raise Exception("uid must be given")
         if user_id in s.m.get("refuse", []): raise Exception("Can't set user")
@@ -57,6 +61,20 @@ class _C:
     def save_user_template(s, user, fingers=[]):
         if any(r[0] == user.user_id for r in s.m["users"]): raise Exception("already there")
         s.m["users"].append([user.user_id, user.name, user.uid, user.privilege, user.password, user.card]); s.m.setdefault("templ", []).append(user.user_id); json.dump(s.m, open(F, "w"))
+    def read_sizes(s):
+        s.m["looked"] = s.m.get("looked", 0) + 1; json.dump(s.m, open(F, "w"))
+        s.records, s.users, s.fingers, s.users_cap, s.fingers_cap, s.rec_cap = len(s.m["punches"]), len(s.m["users"]), 3, 3000, 3000, 100000
+    def get_firmware_version(s): return "Ver 6.60 TEST"
+    def get_platform(s): return "ZMM220_TFT"
+    def get_device_name(s): return "K50"
+    def delete_user(s, uid=0, user_id=""):
+        s.m["users"] = [r for r in s.m["users"] if (r[2] if len(r) > 2 else None) != uid]; json.dump(s.m, open(F, "w"))
+    def restart(s): s.m["restarted"] = 1; json.dump(s.m, open(F, "w"))
+    def clear_attendance(s):
+        if not s.m.get("disabled_now"): raise Exception("not paused while clearing")
+        s.m["punches"] = []; s.m["cleared"] = 1; json.dump(s.m, open(F, "w"))
+    def enroll_user(s, uid=0, temp_id=0, user_id=""):
+        s.m.setdefault("enrolled", []).append([user_id, temp_id]); json.dump(s.m, open(F, "w")); return True
     def get_time(s): return datetime.datetime.now() + datetime.timedelta(seconds=s.m.get("drift", 0))
     def set_time(s, t): s.m["clock_set"] = t.isoformat(); json.dump(s.m, open(F, "w"))
     def disconnect(s): pass
@@ -139,7 +157,7 @@ class ZK:
  expect(/names corrected/.test(r.stdout),'the bridge window says so');
  sql(`update dme_records set data=jsonb_set(coalesce(data,'{}'::jsonb),'{bio}',coalesce(data->'bio','{}'::jsonb)||'{"tags":{"General Cardiology":"CARD"}}'::jsonb) where coll='meta' and id='settings'`);
  if(sql("select count(*) from dme_records where coll='meta' and id='settings'")==='1'){r=await run('--once');M=JSON.parse(fs.readFileSync(mach));expect(M.users.find(u=>u[0]==='11')[1]==='Zara Newname CARD','a tag changed in the app reaches the machine')}
- const st2=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_status()'));expect(st2.keys.some(x=>x.label==='Test PC 2'&&x.info&&x.info.version==='1.3'&&x.info.pending===0&&!x.info.nameerr),'status: bridge 1.3, names up to date');
+ const st2=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_status()'));expect(st2.keys.some(x=>x.label==='Test PC 2'&&x.info&&x.info.version==='1.4'&&x.info.pending===0&&!x.info.nameerr),'status: bridge 1.4, names up to date');
  // the machine refuses one number: the others are still written, punches still sent, the app is told (bridge 1.2)
  pg('PBX4','Third Person','Cardiac Surgery','14');pg('PBX5','Fourth Person','Cardiac Surgery','15');
  M=JSON.parse(fs.readFileSync(mach));M.refuse=['14'];M.punches.push(['11',d(0)+' 08:00:00']);fs.writeFileSync(mach,JSON.stringify(M));
@@ -166,6 +184,51 @@ class ZK:
  M.ignore=[];fs.writeFileSync(mach,JSON.stringify(M));r=await run('--once');M=JSON.parse(fs.readFileSync(mach));
  st3=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_status()')).keys.find(x=>x.label==='Test PC 2').info;
  expect(/Zara Thirdname/.test(M.users.find(u=>u[0]==='11')[1])&&st3.pending===0&&!st3.notkept.length&&/Zara Thirdname/.test(sql("select name from dme_bio_user where sn='TEST-K50-002' and uid='11'")),'next round: kept, nothing waiting, the app sees the new name');
+ // ---- bridge 1.4: a light look at the machine; requests from the app (20_bio_machine_requests.sql)
+ r=await run('--quick');expect(/nothing new on the machine/.test(r.stdout),'quick look: nothing new, the full list is not read');
+ M=JSON.parse(fs.readFileSync(mach));M.punches.push(['12',d(0)+' 09:10:00']);fs.writeFileSync(mach,JSON.stringify(M));
+ r=await run('--quick');expect(/new punches or people/.test(r.stdout)&&sql(`select count(*) from dme_bio_punch where sn='TEST-K50-002' and uid='12'`)==='1','quick look: a new punch on the machine is read and sent at once');
+ const vw='44444444-4444-4444-4444-444444444444',cmd=(e,u,k,a)=>JSON.parse(sql(as(e,u)+`select dme_bio_cmd_add('${k}',:'p'::jsonb)`,JSON.stringify(a||{})));
+ expect(cmd('bio-view@example.org',vw,'check').error==='not_staff','viewers cannot make requests');
+ expect(cmd('bio-ed@example.org',ed,'restart').error==='not_admin','only Admins restart, remove, give admin rights, clear, enrol');
+ const c1=cmd('bio-ed@example.org',ed,'check'),c1b=cmd('bio-ed@example.org',ed,'check');expect(c1.ok&&c1b.again&&c1b.id===c1.id,'"Check now" twice: one request');
+ expect(cmd('bio-admin@example.org',admin,'remove',{no:'x'}).error==='bad_no','a request for a number needs a number');
+ cmd('bio-ed@example.org',ed,'info');
+ r=await run('--requests');let L=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_cmd_list()'));
+ expect(L.list.filter(x=>['check','info'].includes(x.kind)).every(x=>x.status==='done')&&L.info&&L.info.result.users>=4&&L.info.result.firmware==='Ver 6.60 TEST'&&L.info.result.rec_cap===100000,'check and machine information done; the information is in the app');
+ expect(L.asks.some(x=>x.ver==='1.4'),'the app sees that the office computer asks for requests (bridge 1.4)');
+ // admin rights: give, and never take away the only admin
+ cmd('bio-admin@example.org',admin,'admin',{no:'11',on:true});r=await run('--requests');M=JSON.parse(fs.readFileSync(mach));
+ expect(M.users.find(u=>u[0]==='11')[3]===14&&M.users.find(u=>u[0]==='11')[1].startsWith('Zara'),'admin rights given; name kept');
+ cmd('bio-admin@example.org',admin,'admin',{no:'1',on:false});cmd('bio-admin@example.org',admin,'admin',{no:'11',on:false});r=await run('--requests');M=JSON.parse(fs.readFileSync(mach));
+ L=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_cmd_list()'));
+ expect(M.users.find(u=>u[0]==='1')[3]===0&&M.users.find(u=>u[0]==='11')[3]===14&&L.list.find(x=>x.kind==='admin'&&x.arg.no==='11'&&!x.arg.on).status==='fail'&&/only admin/.test(L.list.find(x=>x.kind==='admin'&&x.arg.no==='11'&&!x.arg.on).result.why),'admin rights taken away, except from the only admin left');
+ // remove: refused while the number is given to someone in the app
+ cmd('bio-admin@example.org',admin,'remove',{no:'12'});cmd('bio-admin@example.org',admin,'remove',{no:'2'});r=await run('--requests');M=JSON.parse(fs.readFileSync(mach));
+ expect(M.users.some(u=>u[0]==='12')&&!M.users.some(u=>u[0]==='2'),'remove: a number still in use in the app is refused; an unused one is removed');
+ r=await run('--once');expect(sql("select count(*) from dme_bio_user where sn='TEST-K50-002' and uid='2'")==='0'&&sql("select count(*) from dme_bio_user where sn='TEST-K50-002' and uid='12'")==='1','the app forgets a number no longer on the machine');
+ // clear old punches: everything sent first, the machine paused while emptied
+ const nb=+sql("select count(*) from dme_bio_punch where sn='TEST-K50-002'");M=JSON.parse(fs.readFileSync(mach));M.punches.push(['14',d(0)+' 09:30:00']);fs.writeFileSync(mach,JSON.stringify(M));
+ cmd('bio-admin@example.org',admin,'clear');r=await run('--requests');M=JSON.parse(fs.readFileSync(mach));
+ expect(M.cleared&&!M.punches.length&&!M.disabled_now&&+sql("select count(*) from dme_bio_punch where sn='TEST-K50-002'")===nb+1,'clear: every punch saved in the app first, then the machine emptied (paused meanwhile)');
+ // enrolment, clock, restart
+ cmd('bio-admin@example.org',admin,'enrol',{no:'12',finger:6});cmd('bio-admin@example.org',admin,'enrol',{no:'99'});cmd('bio-admin@example.org',admin,'time');cmd('bio-admin@example.org',admin,'restart');
+ r=await run('--requests');M=JSON.parse(fs.readFileSync(mach));L=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_cmd_list()'));
+ expect(JSON.stringify(M.enrolled)==='[["12",6]]'&&L.list.find(x=>x.kind==='enrol'&&x.arg.no==='99').status==='fail','enrolment started for a number on the machine; not for one missing');
+ expect(M.restarted&&M.clock_set&&L.list.find(x=>x.kind==='time').status==='done','clock set and restart done');
+ // cancel, and an old request is dropped
+ const c9=cmd('bio-ed@example.org',ed,'info');expect(JSON.parse(sql(as('bio-ed@example.org',ed)+`select dme_bio_cmd_cancel(${c9.id})`)).ok,'a waiting request can be cancelled');
+ const c10=cmd('bio-admin@example.org',admin,'restart');sql(`update dme_bio_cmd set at=now()-interval '2 hours' where id=${c10.id}`);M=JSON.parse(fs.readFileSync(mach));delete M.restarted;fs.writeFileSync(mach,JSON.stringify(M));
+ r=await run('--requests');M=JSON.parse(fs.readFileSync(mach));expect(!M.restarted&&sql(`select status from dme_bio_cmd where id=${c10.id}`)==='fail','a request not picked up within an hour is dropped (no restart hours later)');
+ expect(JSON.parse(sql("select dme_bio_cmd_next('wrong')")).error==='bad_key','requests only with a valid bridge key');
+ // the always-running bridge: picks up a request within seconds, and a new punch at the next light look
+ conf({bridge_key:k2.key,ask_seconds:2,quick_seconds:3});const cl=cmd('bio-ed@example.org',ed,'info');
+ const live=spawn(py,[path.join(dir,'dme-bridge.py')],{env:{...process.env,PYTHONPATH:path.join(dir,'fake'),FAKE_MACHINE:mach}});let lo='';live.stdout.on('data',x=>lo+=x);live.stderr.on('data',x=>lo+=x);
+ await new Promise(r=>setTimeout(r,4000));M=JSON.parse(fs.readFileSync(mach));M.punches.push(['12',d(0)+' 10:45:00']);fs.writeFileSync(mach,JSON.stringify(M));
+ await new Promise(r=>setTimeout(r,18000));live.kill();
+ expect(sql(`select status from dme_bio_cmd where id=${cl.id}`)==='done'&&sql(`select count(*) from dme_bio_punch where sn='TEST-K50-002' and uid='12' and ts::text like '%10:45:00'`)==='1','running bridge: request done within seconds; a new punch sent within the light look ('+lo.split('\n').filter(Boolean).slice(-3).join(' | ')+')');
+ conf({bridge_key:k2.key});
+ sql("delete from dme_bio_cmd where true");
  sql("delete from dme_records where coll='pgts' and id in ('PBX4','PBX5','PBX6')");
  // ---- start over
  const pad=n=>String(n).padStart(2,'0'),loc=x=>`${x.getFullYear()}-${pad(x.getMonth()+1)}-${pad(x.getDate())} ${pad(x.getHours())}:${pad(x.getMinutes())}:${pad(x.getSeconds())}`;

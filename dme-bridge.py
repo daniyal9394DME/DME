@@ -22,17 +22,26 @@ Options:
     --setup   enter or change the settings (saved in dme-bridge.json next to this file)
     --test    connect to the machine and the app, and say what it finds; sends nothing
     --once    send new punches once, then stop
+    --requests  carry out the requests waiting in the app once, then stop
     (none)    keep running: send new punches every few minutes
+
+How often (bridge 1.4; can be changed in dme-bridge.json):
+    every 15 seconds   asks the app for requests made on the Fingerprint machine page ("Check now", restart...).
+                       This does not touch the machine.
+    every 60 seconds   asks the machine only how many punches and people it holds (a very small request);
+                       the full list is read only when that number has changed.
+    every 5 minutes    a full round anyway (names from the app, the clock).
 """
 import datetime, json, os, sys, time, urllib.request, urllib.error, ssl, socket, traceback
 
-VERSION = "1.3"
+VERSION = "1.4"
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONF = os.path.join(HERE, "dme-bridge.json")
 STATE = os.path.join(HERE, "dme-bridge-state.json")
 LOG = os.path.join(HERE, "dme-bridge.log")
 DEFAULTS = {"device_ip": "", "device_port": 4370, "device_password": 0, "app_url": "", "app_key": "",
-            "bridge_key": "", "every_minutes": 5, "sync_clock": True, "sync_names": True, "label": socket.gethostname()}
+            "bridge_key": "", "every_minutes": 5, "sync_clock": True, "sync_names": True, "label": socket.gethostname(),
+            "ask_seconds": 15, "quick_seconds": 60}
 
 
 def log(msg):
@@ -304,12 +313,176 @@ def cycle(cfg, state, test=False):
             "drift": drift, "named": named, "namelen": name_limit(conn), "pending": pending, "notkept": notkept[:20],
             "roster": roster_n, "nameerr": nameerr, "refused": [[u, w[:80]] for u, w in failed[:10]]}
     added = send(cfg, sn, rows, users, info)
+    if users is not None:  # the app forgets numbers no longer on the machine (needs 20_bio_machine_requests.sql)
+        try:
+            rpc(cfg, "dme_bio_user_keep", {"p_key": cfg["bridge_key"], "p_sn": sn, "p_uids": [u["u"] for u in users]})
+        except Exception:
+            pass
+    state["q"] = [len(recs), len(raw_users) if raw_users is not None else None]
     if recs:
         state["last"] = max(a.timestamp for a in recs).strftime("%Y-%m-%d %H:%M:%S")
     if users is not None:
         state["users_sent"] = today
     save(STATE, state)
     log(f"sent {len(rows)} punches ({added} new)" if rows else "no new punches")
+    return {"punches": len(rows), "new": added, "stored": len(recs), "people": info["people"], "pending": pending,
+            "notkept": notkept[:20], "refused": info["refused"], "nameerr": nameerr}
+
+
+# ---------- bridge 1.4: a light look at the machine, and requests from the app ----------
+def quick_changed(cfg, state):
+    """Asks the machine only how many punches and people it holds. True when that changed since the last round."""
+    conn = machine(cfg)
+    try:
+        conn.read_sizes()
+        now = [int(getattr(conn, "records", 0) or 0), int(getattr(conn, "users", 0) or 0)]
+    finally:
+        try:
+            conn.disconnect()
+        except Exception:
+            pass
+    before = state.get("q") or [None, None]
+    return now[0] != before[0] or (before[1] is not None and now[1] != before[1])
+
+
+def find_user(conn, no):
+    for u in conn.get_users() or []:
+        if str(u.user_id).strip() == str(no).strip():
+            return u
+    return None
+
+
+def on_roster(cfg, no):
+    ro = rpc(cfg, "dme_bio_roster", {"p_key": cfg["bridge_key"]})
+    return isinstance(ro, dict) and any(str(r.get("u", "")).strip() == str(no).strip() for r in ro.get("list") or [])
+
+
+def run_request(cfg, state, c):
+    """Carries out one request from the app. Returns (ok, result)."""
+    kind, arg = c.get("kind"), c.get("arg") or {}
+    no = str(arg.get("no", "")).strip()
+    if kind == "check":
+        return True, cycle(cfg, state)
+    conn = machine(cfg)
+    try:
+        if kind == "info":
+            conn.read_sizes()
+            out = {"users": conn.users, "users_cap": conn.users_cap, "fingers": conn.fingers, "fingers_cap": conn.fingers_cap,
+                   "records": conn.records, "rec_cap": conn.rec_cap, "faces": getattr(conn, "faces", 0), "namelen": name_limit(conn)}
+            for k, f in (("serial", "get_serialnumber"), ("firmware", "get_firmware_version"), ("platform", "get_platform"),
+                         ("name", "get_device_name"), ("mac", "get_mac")):
+                try:
+                    out[k] = str(getattr(conn, f)() or "").strip()
+                except Exception:
+                    pass
+            try:
+                t = conn.get_time()
+                out["clock"] = t.strftime("%Y-%m-%d %H:%M:%S")
+                out["drift"] = int((t - datetime.datetime.now()).total_seconds())
+            except Exception:
+                pass
+            try:
+                out["admins"] = [str(u.user_id).strip() for u in conn.get_users() or [] if int(u.privilege or 0) >= 14]
+            except Exception:
+                pass
+            return True, out
+        if kind == "time":
+            before = None
+            try:
+                before = int((conn.get_time() - datetime.datetime.now()).total_seconds())
+            except Exception:
+                pass
+            conn.set_time(datetime.datetime.now())
+            return True, {"drift": before}
+        if kind == "restart":
+            conn.restart()
+            return True, {}
+        if kind == "remove":
+            if on_roster(cfg, no):
+                return False, {"why": f"number {no} is still given to someone in the app: take it off them first"}
+            u = find_user(conn, no)
+            if u is None:
+                return False, {"why": f"number {no} is not on the machine"}
+            conn.delete_user(uid=u.uid)
+            return True, {"no": no, "name": (u.name or "").strip()}
+        if kind == "admin":
+            u = find_user(conn, no)
+            if u is None:
+                return False, {"why": f"number {no} is not on the machine"}
+            on = bool(arg.get("on"))
+            if not on:
+                admins = [x for x in conn.get_users() or [] if int(x.privilege or 0) >= 14]
+                if len(admins) <= 1 and int(u.privilege or 0) >= 14:
+                    return False, {"why": "this is the only admin on the machine; make someone else admin first, or anyone could open the machine's menu"}
+            conn.set_user(uid=u.uid, name=u.name or "", privilege=14 if on else 0, password=u.password or "",
+                          group_id=u.group_id or "", user_id=u.user_id, card=u.card or 0)
+            return True, {"no": no, "on": on}
+        if kind == "clear":
+            # every punch on the machine goes to the app first; only then is the machine's list emptied.
+            # The machine is paused meanwhile, so no punch can be made between reading and emptying.
+            sn = ""
+            try:
+                sn = (conn.get_serialnumber() or "").strip()
+            except Exception:
+                pass
+            conn.disable_device()
+            try:
+                recs = conn.get_attendance() or []
+                send(cfg, sn, punch_rows(recs, None))
+                conn.clear_attendance()
+            finally:
+                try:
+                    conn.enable_device()
+                except Exception:
+                    pass
+            state["q"] = [0, (state.get("q") or [None, None])[1]]
+            save(STATE, state)
+            return True, {"cleared": len(recs)}
+        if kind == "enrol":
+            u = find_user(conn, no)
+            if u is None:
+                return False, {"why": f"number {no} is not on the machine yet: add the person in the app first"}
+            fid = int(arg.get("finger") or 0)
+            if not 0 <= fid <= 9:
+                fid = 0
+            if not hasattr(conn, "enroll_user"):
+                return False, {"why": "this version of pyzk cannot start enrolment"}
+            ok = conn.enroll_user(uid=u.uid, temp_id=fid, user_id=u.user_id)
+            return bool(ok), ({"no": no, "finger": fid} if ok else {"why": "the machine did not finish enrolment (finger not placed three times in time, or the machine does not allow enrolment from outside)"})
+        return False, {"why": f"unknown request {kind}"}
+    finally:
+        try:
+            conn.disconnect()
+        except Exception:
+            pass
+
+
+REQ_LABEL = {"check": "check now", "info": "machine information", "time": "set the clock", "restart": "restart",
+             "remove": "remove number", "admin": "admin rights", "clear": "clear old punches", "enrol": "start enrolment"}
+
+
+def ask_requests(cfg, state):
+    """Asks the app for requests (this does not touch the machine) and carries them out one by one.
+    Returns True if a full round was done."""
+    res = rpc(cfg, "dme_bio_cmd_next", {"p_key": cfg["bridge_key"], "p_ver": VERSION})
+    if not isinstance(res, dict) or res.get("error"):
+        raise RuntimeError(f"the app did not give the requests: {res}")
+    full = False
+    for c in res.get("list") or []:
+        what = REQ_LABEL.get(c.get("kind"), c.get("kind")) + (f" {c['arg'].get('no')}" if isinstance(c.get("arg"), dict) and c["arg"].get("no") else "")
+        log(f"request from the app: {what}")
+        try:
+            ok, out = run_request(cfg, state, c)
+        except Exception as e:
+            ok, out = False, {"why": str(e)[:300] or e.__class__.__name__}
+        if c.get("kind") == "check" and ok:
+            full = True
+        log(f"  {'done' if ok else 'not done: ' + str((out or {}).get('why', ''))}")
+        try:
+            rpc(cfg, "dme_bio_cmd_done", {"p_key": cfg["bridge_key"], "p_id": c["id"], "p_ok": ok, "p_result": out})
+        except Exception as e:
+            log(f"  could not tell the app: {e}")
+    return full
 
 
 def setup():
@@ -348,6 +521,24 @@ def main():
             log(f"problem: {e}")
             return 1
         return 0
+    if "--requests" in args:  # carry out the requests waiting in the app once, then stop
+        try:
+            ask_requests(cfg, state)
+        except Exception as e:
+            log(f"problem: {e}")
+            return 1
+        return 0
+    if "--quick" in args:  # the light look at the machine once (a full round only if something changed)
+        try:
+            if quick_changed(cfg, state):
+                log("the machine has new punches or people: reading them")
+                cycle(cfg, state)
+            else:
+                log("nothing new on the machine")
+        except Exception as e:
+            log(f"problem: {e}")
+            return 1
+        return 0
     if "--once" in args:
         try:
             cycle(cfg, state)
@@ -355,16 +546,50 @@ def main():
             log(f"problem: {e}")
             return 1
         return 0
-    log(f"bridge {VERSION} started: machine {cfg['device_ip']}, every {cfg['every_minutes']} minutes. Leave this window open (minimise it).")
+    every = max(1, int(cfg.get("every_minutes") or 5)) * 60
+    ask_s = int(cfg.get("ask_seconds") or 0)
+    quick_s = int(cfg.get("quick_seconds") or 0)
+    log(f"bridge {VERSION} started: machine {cfg['device_ip']}; requests from the app every {ask_s or '-'} s, "
+        f"a look at the machine every {quick_s or '-'} s, a full round every {every // 60} minutes. Leave this window open (minimise it).")
+    next_full = next_quick = next_ask = 0.0
+    ask_off_until, quick_warned = 0.0, 0.0
     while True:
-        try:
-            cycle(cfg, state)
-        except Exception as e:
-            log(f"problem: {e}")
-            if "--debug" in args:
-                traceback.print_exc()
-        time.sleep(max(1, int(cfg.get("every_minutes") or 5)) * 60)
-
+        now = time.time()
+        if ask_s and now >= next_ask and now >= ask_off_until:
+            next_ask = now + max(5, ask_s)
+            try:
+                if ask_requests(cfg, state):
+                    next_full = time.time() + every
+                    next_quick = time.time() + max(15, quick_s)
+            except Exception as e:
+                msg = str(e)
+                if "PGRST202" in msg or "404" in msg or "dme_bio_cmd_next" in msg:
+                    log("requests from the app are not set up yet (run 20_bio_machine_requests.sql in Supabase); trying again in an hour")
+                    ask_off_until = now + 3600
+                else:
+                    log(f"problem asking the app for requests: {e}")
+                    ask_off_until = now + 60
+        now = time.time()
+        if now >= next_full:
+            try:
+                cycle(cfg, state)
+            except Exception as e:
+                log(f"problem: {e}")
+                if "--debug" in args:
+                    traceback.print_exc()
+            next_full = time.time() + every
+            next_quick = time.time() + max(15, quick_s)
+        elif quick_s and now >= next_quick:
+            next_quick = now + max(15, quick_s)
+            try:
+                if quick_changed(cfg, state):
+                    cycle(cfg, state)
+                    next_full = time.time() + every
+            except Exception as e:
+                if now - quick_warned > 600:
+                    log(f"problem: {e}")
+                    quick_warned = now
+        time.sleep(1)
 
 if __name__ == "__main__":
     sys.exit(main() or 0)
