@@ -1,6 +1,13 @@
 -- RIC DME Office · START AGAIN FROM EMPTY
 -- Deletes all DME records and the team list in this Supabase project. Logins (Authentication → Users)
 -- and uploaded files are kept. Run 02_pilot_setup.sql straight after this.
+drop function if exists public.dme_bio_cmd_add(text, jsonb);
+drop function if exists public.dme_bio_cmd_list();
+drop function if exists public.dme_bio_cmd_cancel(bigint);
+drop function if exists public.dme_bio_cmd_next(text, text);
+drop function if exists public.dme_bio_cmd_done(text, bigint, boolean, jsonb);
+drop table if exists public.dme_bio_cmd;
+drop function if exists public.dme_bio_user_keep(text, text, jsonb);
 drop function if exists public.dme_bio_push(text, text, jsonb, jsonb, jsonb);
 drop function if exists public.dme_bio_add(text, jsonb, text);
 drop function if exists public.dme_bio_key_new(text);

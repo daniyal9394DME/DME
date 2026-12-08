@@ -23,5 +23,6 @@ Never run `00_reset.sql` or `02_pilot_setup.sql` on the live database: they are 
 | 17_training_feedback.sql | Anonymous feedback on training: PGTs rate their supervisor, department, teaching programme and wellbeing in rounds the office opens; the office sees who has responded, not who said what | Yes (Dec 2026) |
 | 18_sup_feedback_bio_review.sql | Supervisors' feedback on their PGTs (link on WhatsApp; mobile number or CNIC on record); weekly attendance review by each department's focal person (link with its own key) | Yes (Dec 2026) |
 | 19_ws_confirm_poster.sql | Workshops: registrants confirm their attendance themselves through a link on WhatsApp; workshop posters | No |
+| 20_bio_machine_requests.sql | Fingerprint machine: requests from the app to the office computer (check now, machine information, remove a person, admin rights, restart, set the clock, clear old punches, start enrolment) | No |
 
 When you add a script, add a row here and set it to "No" until the Director confirms he has run it.

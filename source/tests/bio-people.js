@@ -11,11 +11,11 @@ for(const[k,v] of Object.entries(R))await ctx.route('**/'+k,r=>r.fulfill({path:N
 await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:'',contentType:'text/css'}));
 const d=await ctx.newPage();d.on('pageerror',e=>console.log('ERR',e.message,(e.stack||'').slice(0,300)));
 await d.goto(U);await d.waitForTimeout(1200);
-const openSet=async()=>{await d.evaluate(()=>{location.hash='#settings'});await d.waitForTimeout(400);await d.click('main .st-tab[data-sttab="bio"]');await d.waitForTimeout(200)};
+const openSet=async()=>{await d.evaluate(()=>{location.hash='#zk'});await d.waitForTimeout(400);await d.click('[data-zktab="people"]');await d.waitForTimeout(200)};
 // numbers by the rules (1-10 kept free)
 await d.evaluate(()=>{location.hash='#bio'});await d.waitForTimeout(300);await d.click('[data-act="bio-nos"]');await d.waitForTimeout(300);await d.click('[data-act="bion-fill"]');await d.waitForTimeout(100);await d.click('.sheet footer [data-act="save"]');await d.waitForTimeout(300);
 // 1. staff and others
-await openSet();expect(await d.isVisible('#set-biopeople'),'Settings → Biometric attendance → Staff and others');
+await openSet();expect(await d.isVisible('#set-biopeople'),'Fingerprint machine → Staff and others');
 await d.click('[data-act="biop-add"]');await d.waitForTimeout(300);
 expect(await d.$eval('#sheetform [name="no"]',e=>e.value)==='1','the first free number is suggested');
 await d.fill('#sheetform [name="no"]','50');await d.fill('#sheetform [name="name"]','Imran Ahmed');await d.fill('#sheetform [name="role"]','Data entry operator');await d.click('.sheet footer [data-act="save"]');await d.waitForTimeout(200);

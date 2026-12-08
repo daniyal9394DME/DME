@@ -11,11 +11,11 @@ await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:'',contentT
 const d=await ctx.newPage();d.on('pageerror',e=>console.log('ERR',e.message,(e.stack||'').slice(0,300)));
 await d.goto(U);await d.waitForTimeout(1200);
 const nums=()=>d.evaluate(()=>bioPgts().map(p=>({id:p.id,spec:p.spec,name:p.name,start:p.start,no:p.bioNo?+p.bioNo:null})));
-const openSet=async()=>{await d.evaluate(()=>{location.hash='#settings'});await d.waitForTimeout(400);await d.click('main .st-tab[data-sttab="bio"]');await d.waitForTimeout(200)};
+const openSet=async()=>{await d.evaluate(()=>{location.hash='#zk'});await d.waitForTimeout(400);await d.click('[data-zktab="numbers"]');await d.waitForTimeout(200)};
 const fillSave=async(act)=>{await d.evaluate(()=>{location.hash='#bio'});await d.waitForTimeout(300);await d.click('[data-act="bio-nos"]');await d.waitForTimeout(300);
  await d.click(`[data-act="${act}"]`);if(act==='bion-all')await d.click(`[data-act="${act}"]`);await d.waitForTimeout(100);await d.click('.sheet footer [data-act="save"]');await d.waitForTimeout(300)};
 // defaults: 1-10 free, from 11, specialty then name
-await openSet();expect(await d.isVisible('#set-bionum'),'Settings → Biometric attendance → Machine numbers');
+await openSet();expect(await d.isVisible('#set-bionum'),'Fingerprint machine → Numbers and names → Machine numbers');
 expect(await d.$eval('#set-bionum [data-bionum="reserved"]',e=>e.value)==='1-10'&&await d.$eval('#set-bionum [data-bionum="start"]',e=>e.value)==='11','default: 1-10 kept free, from 11');
 expect(await d.$$eval('#set-bionum [data-bionum="order"] option',o=>o.length)===6,'six orders to choose from');
 await fillSave('bion-fill');let L=await nums();
