@@ -18,7 +18,7 @@ const {chromium}=require('playwright');
   if(u.pathname==='/rest/v1/rpc/dme_public_form'){const q=JSON.parse(r.request().postData());return r.fulfill({status:200,headers:H,body:sql(`select dme_public_form('${q.p_kind}','${q.p_id}')`)})}
   if(u.pathname==='/rest/v1/rpc/dme_fb_track')return r.fulfill({status:200,headers:H,body:sql("select to_jsonb(dme_fb_track((:'p'::jsonb)->>'p_id'))",r.request().postData())});
   if(u.pathname==='/rest/v1/rpc/dme_submit_fb2')return r.fulfill({status:200,headers:H,body:sql("select dme_submit_fb2(x->>'p_id',x->'p_answers',x->>'p_mobile',coalesce((x->>'p_force')::boolean,false)) from (select :'p'::jsonb x) s",r.request().postData())});
-  {const fn=u.pathname.split('/').pop(),A={dme_tf_round:"x->>'p_round'",dme_tf_list:"x->>'p_round'",dme_tf_who:"x->>'p_round',x->>'p_code',x->>'p_key'",dme_submit_tf:"x->>'p_round',x->>'p_code',x->>'p_key',x->'p_answers'",dme_sf_round:"x->>'p_round'",dme_sf_list:"x->>'p_round'",dme_sf_who:"x->>'p_round',x->>'p_fid',x->>'p_key'",dme_submit_sf:"x->>'p_round',x->>'p_fid',x->>'p_key',x->>'p_pid',x->'p_answers'",dme_brev_get:"x->>'p_id',x->>'p_key'",dme_brev_submit:"x->>'p_id',x->>'p_key',x->>'p_by',x->'p_ans'"}[fn];
+  {const fn=u.pathname.split('/').pop(),A={dme_tf_round:"x->>'p_round'",dme_tf_list:"x->>'p_round'",dme_tf_who:"x->>'p_round',x->>'p_code',x->>'p_key'",dme_submit_tf:"x->>'p_round',x->>'p_code',x->>'p_key',x->'p_answers'",dme_sf_round:"x->>'p_round'",dme_sf_list:"x->>'p_round'",dme_sf_who:"x->>'p_round',x->>'p_fid',x->>'p_key'",dme_submit_sf:"x->>'p_round',x->>'p_fid',x->>'p_key',x->>'p_pid',x->'p_answers'",dme_brev_get:"x->>'p_id',x->>'p_key'",dme_wsc_get:"x->>'p_wid',x->>'p_rid',x->>'p_key'",dme_wsc_set:"x->>'p_wid',x->>'p_rid',x->>'p_key',x->>'p_v',x->>'p_note'",dme_ws_poster_get:"x->>'p_wid'",dme_brev_submit:"x->>'p_id',x->>'p_key',x->>'p_by',x->'p_ans'"}[fn];
    if(u.pathname.startsWith('/rest/v1/rpc/')&&A)return r.fulfill({status:200,headers:H,body:sql(`select ${fn}(${A}) from (select :'p'::jsonb x) s`,r.request().postData())})}
   if(u.pathname==='/rest/v1/rpc/dme_public_lists')return r.fulfill({status:200,headers:H,body:sql('select dme_public_lists()')||'{}'});
   if(u.pathname==='/rest/v1/rpc/dme_submit_obs'){sent=JSON.parse(r.request().postData()).p;return r.fulfill({status:200,headers:H,body:sql("select dme_submit_obs(:'p'::jsonb)",JSON.stringify(sent))})}
@@ -134,5 +134,23 @@ const {chromium}=require('playwright');
  expect(await p.isVisible('#brev-thanks'),'weekly review by duty: sent');
  const br2=JSON.parse(sql("select data from dme_records where coll='biorev' and id='BRT2'"));
  expect(br2.ans['PSF1|2026-12-01'].k==='n'&&br2.ans['PSF1|2026-12-02'].k==='pc'&&br2.ansBy==='Dr. Kappa Madeup','weekly review by duty: duties saved');
+ // ---- workshops (19_ws_confirm_poster.sql): a registrant confirms through their own link; the poster on the forms
+ const fut=sql("select to_char((now() at time zone 'Asia/Karachi')::date + 12,'YYYY-MM-DD')");
+ sql(`insert into dme_records(coll,id,ord,data) values('workshops','WSCT',0,:'p'::jsonb) on conflict (coll,id) do update set data=excluded.data, deleted=false`,JSON.stringify({id:'WSCT',title:'Made-up Skills Workshop',dept:'Cardiology',month:fut.slice(0,7),date:fut,venue:'Hall A',stage:4,regOpen:true,seats:20,fee:0,payMode:'free',reg:{registered:1,paid:0,attended:0},log:[],rgq:[],
+  regs:[{id:'RGW1',ck:'k3ywsc0001',at:'2026-12-01T05:00:00Z',status:'Confirmed',paid:false,a:{name:'Zainab Madeup',mobile:'03009998887'}}]}));
+ const tiny='data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'..','hosting','icon-192.png')).toString('base64');
+ sql(`insert into dme_ws_poster(wid,img) values('WSCT',:'p') on conflict (wid) do update set img=excluded.img`,tiny);
+ expect(JSON.parse(sql("select dme_ws_poster_set('WSCT','data:image/png;base64,AAAA')")).error==='not_staff','posters: only staff can change one');
+ await p.goto('file://'+site+'/index.html?wsc=WSCT.RGW1.wrongkey00');await p.waitForTimeout(2000);
+ expect(/not valid/.test(await p.textContent('#main')),'confirm attendance: a wrong key is refused');
+ await p.goto('file://'+site+'/index.html?wsc=WSCT.RGW1.k3ywsc0001');await p.waitForTimeout(2500);
+ let wt=await p.textContent('#main');expect(/Will you attend\?/.test(wt)&&/Zainab Madeup/.test(wt)&&/Made-up Skills Workshop/.test(wt),'confirm attendance: the page with their name and the workshop');
+ expect(!!(await p.$('#main img.wsp-pub')),'confirm attendance: the poster shows');
+ await p.fill('#wsc-note','Coming from Lahore');await p.click('[data-wscv="maybe"]');await p.waitForTimeout(1500);
+ const wr=JSON.parse(sql("select data from dme_records where coll='workshops' and id='WSCT'"));
+ expect(await p.isVisible('#wsc-thanks')&&wr.regs[0].rsvp.v==='maybe'&&wr.regs[0].rsvp.n==='Coming from Lahore'&&wr.regs[0].status==='Confirmed'&&/not sure yet/.test(wr.log[wr.log.length-1].what),'confirm attendance: saved on the registration and in the history');
+ await p.goto('file://'+site+'/index.html?reg=WSCT');await p.waitForTimeout(3500);
+ expect(!!(await p.$('#main .fbform img.wsp-pub')),'registration form: the poster at the top');
+ sql("delete from dme_records where coll='workshops' and id='WSCT'");sql("delete from dme_ws_poster where wid='WSCT'");
  sfClean();
  await b.close()})();

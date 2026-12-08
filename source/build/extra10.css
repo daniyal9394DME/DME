@@ -317,3 +317,12 @@ main,main.wrap{grid-template-columns:minmax(0,1fr)}
 /* weekly attendance review (p86): on phones each day is a small card, the duty question below in and out */
 @media(max-width:640px){.bd-tbl thead{display:none}.bd-tbl,.bd-tbl tbody{display:block}.bd-tbl tr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.3fr);gap:2px 8px;padding:10px 0;border-bottom:1px solid var(--line)}
  .bd-tbl td{border:0;padding:2px 0;min-width:0!important;white-space:normal}.bd-tbl td:nth-child(4){grid-column:1/-1}.bd-tbl td.bd-i::before{content:"In ";color:var(--muted);font-size:12px}.bd-tbl td.bd-o::before{content:"Out ";color:var(--muted);font-size:12px}}
+/* History lists folded until tapped (p90) */
+details.hist-fold>summary.hist-sum{cursor:pointer;font-weight:700;padding:12px 16px;font-size:15px}
+details.hist-fold[open]>summary.hist-sum{border-bottom:1px solid var(--line)}
+/* workshop posters (p91) */
+.wsp-row{display:flex;justify-content:center}
+.wsp-fig{margin:0;display:grid;gap:8px;justify-items:center}
+.wsp-thumb{border:1px solid var(--line);border-radius:10px;padding:0;background:var(--card,#fff);cursor:zoom-in;overflow:hidden;line-height:0}
+.wsp-thumb img{display:block;max-height:260px;max-width:100%;width:auto;height:auto}
+.wsp-pub{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line);margin:4px 0 2px}
