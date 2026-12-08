@@ -22,6 +22,19 @@ await d.fill('#sheetform [name="no"]','50');await d.fill('#sheetform [name="name
 expect(/not kept free/.test(await d.textContent('#sheeterr')),'a number not kept free is refused');
 await d.fill('#sheetform [name="no"]','3');await d.click('.sheet footer [data-act="save"]');await d.waitForTimeout(300);
 expect(/Imran Ahmed DMET/.test(await d.textContent('#set-biopeople')),'added; on the machine as "Imran Ahmed DMET"');
+// p88: is the person on the machine now, and what the office computer last did with names
+expect(/Not yet/.test(await d.textContent('[data-biop-on="3"]')),'not on the machine yet: "Not yet"');
+await d.evaluate(()=>{DB.bioUsers=[{u:'3',n:'IMRAN AHMED DMET',sn:'X'}];render()});await d.waitForTimeout(200);
+expect(/^Yes$/.test((await d.textContent('[data-biop-on="3"]')).trim()),'on the machine with that name: "Yes"');
+await d.evaluate(()=>{DB.bioUsers=[{u:'3',n:'OLD NAME',sn:'X'}];render()});await d.waitForTimeout(200);
+expect(/name being corrected/.test(await d.textContent('[data-biop-on="3"]')),'number there with another name: "name being corrected"');
+await d.evaluate(()=>{BIO.st={keys:[{label:'PC',seen:new Date().toISOString(),info:{version:'1.2',named:0,pending:1,nameerr:null,refused:[['3','Cannot set user']]}}]};render()});await d.waitForTimeout(200);
+let ln=await d.textContent('#biop-state');expect(/last checked the machine/.test(ln)&&/1 name still waiting/.test(ln)&&/refused number 3 \(Cannot set user\)/.test(ln),'the office computer\'s last round: names waiting, numbers refused: '+ln.trim());
+await d.evaluate(()=>{BIO.st={keys:[{label:'PC',seen:new Date(Date.now()-3600e3).toISOString(),info:{version:'1.2',named:null,nameerr:'the machine did not give its list of people'}}]};render()});await d.waitForTimeout(200);
+ln=await d.textContent('#biop-state');expect(/over 30 minutes ago/.test(ln)&&/could not be put on the machine: the machine did not give its list of people/.test(ln),'no recent contact, and why names could not be sent, are shown');
+await d.evaluate(()=>{BIO.st={keys:[{label:'PC',seen:new Date().toISOString(),info:{version:'1.0'}}]};render()});await d.waitForTimeout(200);
+expect(/older bridge/.test(await d.textContent('#biop-state')),'an older bridge is pointed out');
+await d.evaluate(()=>{BIO.st=null;DB.bioUsers=[];render()});await d.waitForTimeout(200);
 await d.click('[data-act="biop-add"]');await d.waitForTimeout(300);await d.fill('#sheetform [name="no"]','3');await d.fill('#sheetform [name="name"]','Second Person');await d.click('.sheet footer [data-act="save"]');await d.waitForTimeout(200);
 expect(/already given/.test(await d.textContent('#sheeterr')),'one number, one person');await d.click('.sheet header [data-act="close"]');await d.waitForTimeout(200);
 // a day: a PGT present, one on post-IMM rotation outside RIC, staff member present

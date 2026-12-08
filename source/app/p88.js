@@ -1,0 +1,34 @@
+/* ---------- Staff and others: are they on the machine yet? (p88; no new SQL) ----------
+   Settings → Fingerprint attendance → Staff and others on the machine shows, for each person, whether their number
+   is on the machine now (from the machine's list of people the office computer sends: BIO.users) and a line on
+   what the office computer last did with names (when it last checked, names waiting, the reason names could not
+   be put on the machine, numbers the machine refused; bridge 1.2 reports these in its info: nameerr, refused). */
+const BPU={at:0,busy:false,ok:false};
+async function bioUsersLoad(force){
+ if(typeof LIVE==="undefined"||!LIVE||!SYNC||!SYNC.sb){BIO.users=DB.bioUsers||BIO.users||[];BPU.ok=true;return}
+ if(BPU.busy||(!force&&Date.now()-BPU.at<120000))return;BPU.busy=true;BPU.at=Date.now();
+ try{const d=iso(TODAY),{data,error}=await SYNC.sb.rpc("dme_bio_get",{p_from:d,p_to:d});if(!error&&data&&!data.error){BIO.users=data.users||[];BPU.ok=true}}catch(e){}
+ BPU.busy=false;if(route.v==="settings")render()}
+const bpuNorm=s=>String(s||"").replace(/\s+/g," ").trim().toUpperCase();
+function bioPersonOnMachine(x){if(!BPU.ok)return null;const U=(BIO.users||[]).filter(u=>String(u.u).trim()===String(x.no).trim());
+ if(!U.length)return"no";const want=bpuNorm(bioPersonName(x));return U.some(u=>{const n=bpuNorm(u.n);return n===want||(n.length>=8&&want.startsWith(n))})?"yes":"name"}
+function bioNamesLine(){const s=BIO.st;if(!s||s.error)return"";const keys=(s.keys||[]).filter(k=>!k.off&&k.seen).sort((a,b)=>a.seen<b.seen?1:-1);if(!keys.length)return`<div class="flag" id="biop-state">The office computer has not sent anything yet, so nobody has been put on the machine. Start the bridge on the office computer.</div>`;
+ const k=keys[0],i=k.info||{},ago=(Date.now()-new Date(k.seen).getTime())/60000,when=fdt(k.seen);
+ const parts=[];let bad=false;
+ if(ago>30){bad=true;parts.push(`The office computer last checked the machine on ${when}, over 30 minutes ago. Check that the bridge window is open on the office computer.`)}
+ else parts.push(`The office computer last checked the machine on ${when}.`);
+ if(!i.version||i.version<"1.1"){bad=true;parts.push("It runs an older bridge that does not put names on the machine: download the new bridge program from the office computer section of this page and restart the bridge.")}
+ else if(i.nameerr){bad=true;parts.push(`Names could not be put on the machine: ${esc(i.nameerr)}.`)}
+ else if(i.named!=null)parts.push(i.pending?`${i.pending} name${i.pending===1?"":"s"} still waiting.`:"All names are on the machine.");
+ if(Array.isArray(i.refused)&&i.refused.length){bad=true;parts.push(`The machine refused number${i.refused.length===1?"":"s"} ${i.refused.map(r=>esc(r[0])).join(", ")} (${esc(String(i.refused[0][1]||""))}).`)}
+ if(i.version==="1.1")parts.push(`<span class="subt">A newer bridge (1.2) reports here why a name could not be put on the machine.</span>`);
+ return`<div class="${bad?"flag":"subt"}" id="biop-state" style="margin:0">${parts.join(" ")}</div>`}
+{const _p=bioPeoplePanel;bioPeoplePanel=function(){let h=_p();const L=(DB.settings&&DB.settings.bio&&DB.settings.bio.people)||[];
+ if(typeof LIVE!=="undefined"&&LIVE){bioStatus();bioUsersLoad()}else{BIO.users=DB.bioUsers||BIO.users||[];BPU.ok=true}
+ if(L.length){h=h.replace("<th>On the machine</th>","<th>Name on the machine</th><th>On the machine now</th>");
+  L.forEach(x=>{const st=x.off?"":bioPersonOnMachine(x),pill=st==="yes"?'<span class="pill p-ric">Yes</span>':st==="name"?'<span class="pill p-pause">Yes, name being corrected</span>':st==="no"?'<span class="pill p-bad">Not yet</span>':st===null?'<span class="subt">checking…</span>':"";
+   const cell=`<td class="code">${esc(bioPersonName(x))}</td>`,i=h.indexOf(cell);if(i>=0)h=h.slice(0,i+cell.length)+`<td data-biop-on="${esc(x.no)}">${pill}</td>`+h.slice(i+cell.length)})}
+ const line=L.some(x=>!x.off)?bioNamesLine():"";
+ if(line)h=h.replace('</h3>','</h3>'+line);
+ if(L.some(x=>!x.off))h=h.replace('<div class="actions" style="justify-content:flex-start"><button class="btn small primary" data-act="biop-add">','<p class="subt" style="margin:0">The office computer adds new people within its next round (every few minutes). Then enrol each person\'s fingers on the machine under their number.</p><div class="actions" style="justify-content:flex-start"><button class="btn small primary" data-act="biop-add">');
+ return h}}
