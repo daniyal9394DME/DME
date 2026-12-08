@@ -341,7 +341,7 @@ details.uf-fold[open]>summary{margin-bottom:8px}
 .more-acts.toright .more-pop{left:auto;right:0}
 .more-pop>.btn,.more-pop>a.btn,.more-pop>label.btn{width:100%;justify-content:flex-start;text-align:left;white-space:normal}
 .dstep{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;row-gap:6px;white-space:nowrap;max-width:100%}
-.dstep input[type=date]{min-width:0;width:auto}.dstep input[type=month]{min-width:11em}
+.dstep input[type=date]{min-width:0;width:auto}.dstep .dmy{width:9.5em;flex:0 1 9.5em}.dstep input[type=month]{min-width:11em}
 .dstep b{white-space:nowrap}
 .totop{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:35;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--brand);box-shadow:0 6px 18px rgba(0,0,0,.18);display:none;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .totop.on{display:inline-flex}
