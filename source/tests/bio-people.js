@@ -35,6 +35,12 @@ await d.evaluate(()=>{DB.bioUsers=[{u:'3',n:'OLD NAME',sn:'X'}];BIO.st={keys:[{l
 ln=await d.textContent('#biop-state');expect(!/All names are on the machine/.test(ln)&&/does not show/.test(ln)&&/Bridge 1.3/.test(ln)&&!!(await d.$('#biop-state a[href$="dme-bridge.py"]')),'bridge 1.2 "all done" but the machine disagrees: said plainly, new bridge offered');
 await d.evaluate(()=>{DB.bioUsers=[{u:'3',n:'OLD NAME',sn:'X'}];BIO.st={keys:[{label:'PC',seen:new Date().toISOString(),info:{version:'1.3',named:0,pending:1,notkept:['3'],nameerr:null,refused:[]}}]};render()});await d.waitForTimeout(200);
 ln=await d.textContent('#biop-state');expect(/did not keep number 3/.test(ln)&&!/Bridge 1.3 checks/.test(ln),'bridge 1.3: a name the machine did not keep is named');
+// the database's list of names for the office computer has no staff (an older dme_bio_roster): said plainly
+await d.evaluate(()=>{DB.bioUsers=[{u:'3',n:'OLD NAME',sn:'X'}];BIO.st={keys:[{label:'PC',seen:new Date().toISOString(),info:{version:'1.3',named:null,pending:0,roster:bioRosterPgts(),notkept:[],nameerr:null,refused:[]}}]};render()});await d.waitForTimeout(200);
+ln=await d.textContent('#biop-state');expect(/without the 1 staff/.test(ln)&&/14_bio_people\.sql/.test(ln),'roster without the staff: run 14 again ('+ln.trim().slice(0,160)+')');
+expect(/On the machine as: OLD NAME/.test(await d.textContent('[data-biop-on="3"]')),'the name on the machine now is shown');
+await d.evaluate(()=>{DB.bioUsers=[{u:'3',n:'IMRAN AHMED DMET',sn:'X'}];BIO.st={keys:[{label:'PC',seen:new Date().toISOString(),info:{version:'1.3',named:null,pending:0,roster:bioRosterPgts()+1,notkept:[],nameerr:null,refused:[]}}]};render()});await d.waitForTimeout(200);
+ln=await d.textContent('#biop-state');expect(/Nothing to change on the machine/.test(ln)&&!/14_bio_people/.test(ln),'roster with the staff, nothing to do: "Nothing to change"');
 await d.evaluate(()=>{DB.bioUsers=[{u:'3',n:'IMRAN AHMED DMET',sn:'X'}];BIO.st={keys:[{label:'PC',seen:new Date().toISOString(),info:{version:'1.3',named:1,pending:0,notkept:[],nameerr:null,refused:[]}}]};render()});await d.waitForTimeout(200);
 expect(/All names are on the machine/.test(await d.textContent('#biop-state')),'bridge 1.3, all kept: "All names are on the machine"');
 await d.evaluate(()=>{BIO.st={keys:[{label:'PC',seen:new Date(Date.now()-3600e3).toISOString(),info:{version:'1.2',named:null,nameerr:'the machine did not give its list of people'}}]};render()});await d.waitForTimeout(200);
