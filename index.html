@@ -764,6 +764,15 @@ main,main.wrap{grid-template-columns:minmax(0,1fr)}
 /* weekly attendance review (p86): on phones each day is a small card, the duty question below in and out */
 @media(max-width:640px){.bd-tbl thead{display:none}.bd-tbl,.bd-tbl tbody{display:block}.bd-tbl tr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.3fr);gap:2px 8px;padding:10px 0;border-bottom:1px solid var(--line)}
  .bd-tbl td{border:0;padding:2px 0;min-width:0!important;white-space:normal}.bd-tbl td:nth-child(4){grid-column:1/-1}.bd-tbl td.bd-i::before{content:"In ";color:var(--muted);font-size:12px}.bd-tbl td.bd-o::before{content:"Out ";color:var(--muted);font-size:12px}}
+/* History lists folded until tapped (p90) */
+details.hist-fold>summary.hist-sum{cursor:pointer;font-weight:700;padding:12px 16px;font-size:15px}
+details.hist-fold[open]>summary.hist-sum{border-bottom:1px solid var(--line)}
+/* workshop posters (p91) */
+.wsp-row{display:flex;justify-content:center}
+.wsp-fig{margin:0;display:grid;gap:8px;justify-items:center}
+.wsp-thumb{border:1px solid var(--line);border-radius:10px;padding:0;background:var(--card,#fff);cursor:zoom-in;overflow:hidden;line-height:0}
+.wsp-thumb img{display:block;max-height:260px;max-width:100%;width:auto;height:auto}
+.wsp-pub{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line);margin:4px 0 2px}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:sl .18s ease-out}@keyframes sl{from{transform:translateX(24px)}to{transform:none}}}
 </style>
 
@@ -949,7 +958,7 @@ function checks(p,c){const f=[];
  return f}
 
 /* ---------- routing ---------- */
-const NAV=[["tfb","Training feedback"],["lockers","Lockers"],["accr","Accreditation"],["induct","Induction data"],["bio","PGT attendance"],["observers","Observership"],["rotating","Rotating trainees"],["status","Training status"],["surform","Training status form"],["kiosk","Attendance kiosk"],["calendar","Academic calendar"],["messages","WhatsApp"],["datacheck","Data checks"],["search","Search"],["overview","Overview"],["exits","Left training"],["tasks","Tasks"],["pgts","PGTs"],["leaves","Leave"],["verify","Verification"],["faculty","Faculty"],["supervisors","Supervisors"],["credentials","Faculty updates"],["workshops","Workshops"],["exams","Exams"],["orientation","Orientation"],["settings","Settings"],["audit","Audit log"]];
+const NAV=[["tfb","Training feedback"],["lockers","Lockers"],["expol","Extension policy"],["accr","Accreditation"],["induct","Induction data"],["bio","PGT attendance"],["observers","Observership"],["rotating","Rotating trainees"],["status","Training status"],["surform","Training status form"],["kiosk","Attendance kiosk"],["calendar","Academic calendar"],["messages","WhatsApp"],["datacheck","Data checks"],["search","Search"],["overview","Overview"],["exits","Left training"],["tasks","Tasks"],["pgts","PGTs"],["leaves","Leave"],["verify","Verification"],["faculty","Faculty"],["supervisors","Supervisors"],["credentials","Faculty updates"],["workshops","Workshops"],["exams","Exams"],["orientation","Orientation"],["settings","Settings"],["audit","Audit log"]];
 let route={v:"overview",id:null};
 function parse(){const h=location.hash.slice(1);const m=h.match(/^(pgt|fac|ws|fb|task|fbedit|pfedit|pfill|prop|exam|orient|reg|rgedit|cert|certx|attend|cred|rot|obs|tfr|tfedit|tfpre|sfr|sfedit|sfpre|brev|brevpre)-(\w+)$/);if(m)return{v:m[1],id:m[2]};return{v:NAV.some(n=>n[0]===h)?h:"overview",id:null}}
 function go(h){if(location.hash==="#"+h)render();else location.hash=h}
@@ -963,7 +972,7 @@ function render(){
  const cur=route.v==="pgt"?"pgts":route.v==="fac"?"faculty":["ws","fb","fbedit","pfedit","pfill","prop","reg","rgedit","attend"].includes(route.v)?"workshops":route.v==="task"?"tasks":route.v==="exam"?"exams":route.v==="orient"?"orientation":route.v==="cert"?"workshops":route.v==="certx"?"exams":route.v==="cred"?"credentials":route.v==="rot"||route.v==="kiosk"?"rotating":route.v==="surform"?"status":["tfr","tfedit","tfpre","sfr","sfedit","sfpre"].includes(route.v)?"tfb":route.v==="brev"||route.v==="brevpre"?"bio":route.v;
  renderChrome(cur);if(!canSee(cur)){document.getElementById("main").innerHTML=`<div class="panel empty">You do not have access to this section. Ask the Director of Medical Education to change your access.</div>`;return}
  const m=document.getElementById("main");
- m.innerHTML=({overview:vOverview,pgts:vPgts,pgt:vPgt,verify:vVerify,faculty:vFaculty,fac:vFac,settings:vSettings,audit:vAudit,leaves:vLeaves,credentials:vCreds,workshops:vWorkshops,ws:vWs,tasks:vTasks,task:vTask,fb:vFb,fbedit:vFbEdit,pfedit:vPfEdit,pfill:vPfill,prop:vProp,exams:vExams,exam:vExam,orientation:vOrients,orient:vOrient,supervisors:vSupervisors,reg:vReg,rgedit:vRgEdit,attend:vAttend,search:vSearch,datacheck:vDataCheck,messages:vMessages,calendar:vCalendar,rotating:vRotating,observers:vObservers,obs:vObs,accr:vAccr,induct:vInduct,bio:vBio,tfb:vTfb,tfr:vTfr,tfedit:vTfEdit,tfpre:vTfPre,sfr:vSfr,sfedit:vSfEdit,sfpre:vSfPre,brev:vBrev,brevpre:vBrevPre,lockers:vLockers,status:vStatus,surform:vSurForm,rot:vRot,kiosk:vKiosk,cred:()=>{if(UI.credFac!==route.id){UI.credFac=route.id;UI.credType=null}return vCreds()},exits:vExits,cert:vCertWs,certx:vCertEx}[route.v]||vOverview)();
+ m.innerHTML=({overview:vOverview,pgts:vPgts,pgt:vPgt,verify:vVerify,faculty:vFaculty,fac:vFac,settings:vSettings,audit:vAudit,leaves:vLeaves,credentials:vCreds,workshops:vWorkshops,ws:vWs,tasks:vTasks,task:vTask,fb:vFb,fbedit:vFbEdit,pfedit:vPfEdit,pfill:vPfill,prop:vProp,exams:vExams,exam:vExam,orientation:vOrients,orient:vOrient,supervisors:vSupervisors,reg:vReg,rgedit:vRgEdit,attend:vAttend,search:vSearch,datacheck:vDataCheck,messages:vMessages,calendar:vCalendar,rotating:vRotating,observers:vObservers,obs:vObs,accr:vAccr,induct:vInduct,bio:vBio,tfb:vTfb,tfr:vTfr,tfedit:vTfEdit,tfpre:vTfPre,sfr:vSfr,sfedit:vSfEdit,sfpre:vSfPre,brev:vBrev,brevpre:vBrevPre,lockers:vLockers,expol:vExpol,status:vStatus,surform:vSurForm,rot:vRot,kiosk:vKiosk,cred:()=>{if(UI.credFac!==route.id){UI.credFac=route.id;UI.credType=null}return vCreds()},exits:vExits,cert:vCertWs,certx:vCertEx}[route.v]||vOverview)();
 }
 
 /* ---------- OVERVIEW ---------- */
@@ -1919,7 +1928,7 @@ const DESIGS={
 const meObj=()=>DB.staff.find(s=>s.name===ME)||DB.staff[0];
 const isAdmin=()=>meObj().role==="Admin";
 const seeAll=()=>isAdmin()||!!meObj().seeAll;
-const canSee=k=>{if(k==="exits")k="leaves";if(k==="rotating"||k==="observers"||k==="kiosk"||k==="status")k="pgts";if(k==="datacheck"||k==="accr"||k==="induct"||k==="bio"||k==="lockers")k="pgts";if(k==="messages"||k==="calendar"||k==="tfb")return true;return k==="overview"||k==="search"||isAdmin()||(meObj().sections||[]).includes(k)};
+const canSee=k=>{if(k==="exits")k="leaves";if(k==="rotating"||k==="observers"||k==="kiosk"||k==="status")k="pgts";if(k==="datacheck"||k==="accr"||k==="induct"||k==="bio"||k==="lockers")k="pgts";if(k==="expol")k="exams";if(k==="messages"||k==="calendar"||k==="tfb")return true;return k==="overview"||k==="search"||isAdmin()||(meObj().sections||[]).includes(k)};
 const visibleTasks=()=>seeAll()?DB.tasks:DB.tasks.filter(t=>t.assignee===ME);
 const canAssign=()=>seeAll();
 
@@ -3207,7 +3216,7 @@ function bootApp(){
    try{localStorage.setItem("dme-supabase",JSON.stringify({url:u,anonKey:k}))}catch(x){}location.reload()};return}
  if(!LIVE){if(!DB||!DB.pgts)DB=seed();if(migrate9(DB))persist();if(!DB.staff.some(s=>s.name===ME))ME=DB.staff[0].name;route=parse();render();return}
  document.body.classList.add("live");DB=null;try{localStorage.removeItem(KEY)}catch(e){}
- const q=new URLSearchParams(location.search);const pk=["reg","fb","prop","rot","obs","bio","att","sur","tfb","sfb","brev"].find(k=>q.get(k));
+ const q=new URLSearchParams(location.search);const pk=["reg","fb","prop","rot","obs","bio","att","sur","tfb","sfb","brev","wsc"].find(k=>q.get(k));
  splashMsg("Connecting…");
  loadSupa().then(()=>{netInit();SYNC.sb=netWrap(window.supabase.createClient(SUPA.url,SUPA.anonKey,{auth:{persistSession:true,detectSessionInUrl:true},global:{fetch:netFetch}}));
   if(pk==="rot")return rotPublicPage();
@@ -3218,6 +3227,7 @@ function bootApp(){
   if(pk==="tfb")return tfPublicPage(q.get("tfb"));
   if(pk==="sfb")return sfPublicPage(q.get("sfb"));
   if(pk==="brev")return brevPublicPage(q.get("brev"));
+  if(pk==="wsc")return wscPublicPage(q.get("wsc"));
   if(pk)return publicPage(pk,q.get(pk));
   SYNC.sb.auth.onAuthStateChange((ev,ses)=>{if(ev==="PASSWORD_RECOVERY")return setPasswordScreen(true);if(ev==="SIGNED_OUT"){location.hash="";location.reload()}});
   return SYNC.sb.auth.getSession().then(({data})=>data.session?afterLogin(data.session):loginScreen())}).catch(e=>screen(`<h2>Cannot connect</h2><p>${esc(e.message||e)}</p><p class="subt">Check the internet connection and try again.</p><div class="actions" style="justify-content:flex-start"><button class="btn primary" type="button" data-netslow="again">Try again</button>${String(window.DME_PROXY||"").trim()?`<button class="btn" type="button" data-netslow="proxy">Use the second address</button>`:""}<a class="btn" href="check.html">Test the connection</a></div>${localStorage.getItem("dme-supabase")?`<div class="actions"><button class="btn" onclick="localStorage.removeItem('dme-supabase');location.reload()">Change the Supabase settings</button></div>`:""}`))}
@@ -5552,7 +5562,7 @@ vExam=function(){const x=DB.exams.find(e=>e.id===route.id);if(!x)return`<div cla
  const tabs=[["cand",`Candidates · ${C.length}`],["papers",`Papers · ${keys.length}`],["results","Results"],["analysis","Analysis"],["history","History"]];
  let body="";
  if(tab==="cand")body=exCandTab(x);if(tab==="papers")body=exPapersTab(x);if(tab==="results")body=exResultsTab(x);if(tab==="analysis")body=exAnalysisTab(x);
- if(tab==="history")body=`${exTimeline(x)}<div class="panel flush"><h3>History</h3><div class="tblwrap"><table><tbody>${x.log.slice().reverse().map(l=>`<tr><td class="code">${fdt(l.at)}</td><td class="wrapcell">${esc(l.what)}</td><td>${esc(l.by)}</td></tr>`).join("")||`<tr><td class="empty">No activity yet.</td></tr>`}</tbody></table></div></div>`;
+ if(tab==="history")body=`${exTimeline(x)}<div class="panel flush" data-nofold><h3>History</h3><div class="tblwrap"><table><tbody>${x.log.slice().reverse().map(l=>`<tr><td class="code">${fdt(l.at)}</td><td class="wrapcell">${esc(l.what)}</td><td>${esc(l.by)}</td></tr>`).join("")||`<tr><td class="empty">No activity yet.</td></tr>`}</tbody></table></div></div>`;
  return`<div><a href="#exams" class="btn link" style="padding-left:0">← All examinations</a></div>
  <div class="panel" style="display:grid;gap:12px"><div class="prof"><div class="who"><div class="code">${esc(x.session)}${x.practice?' · <span class="pill p-pause">Practice: not counted</span>':""}</div><h2>${esc(x.title)}</h2><div class="meta"><span>${x.date?fd(x.date):"Date not set"}</span><span>${esc(x.venue)||"Venue not set"}</span><span>Pass mark ${x.passMark}%</span><span>${x.scope==="ric"?"PGTs at RIC":"All active PGTs"}</span></div></div>
   <div class="actions">${x.stage>=4&&!x.practice?`<a class="btn" href="#certx-${x.id}">Merit certificates</a>`:""}<button class="btn" data-act="ex-edit">Edit details</button>${xbtn("exam:"+x.id)}${x.practice?`<button class="btn danger" data-act="ex-delpr">Delete practice exam</button>`:""}</div></div>
@@ -7577,7 +7587,7 @@ setInterval(dayCheck,60000);document.addEventListener("visibilitychange",()=>{if
 {const _c=closeSheet;closeSheet=function(){_c();if(UI.dayStale){UI.dayStale=0;setTimeout(render,0)}}}
 
 /* 3 · new version available */
-const APP_BUILD="cd243eb5ebd5";
+const APP_BUILD="92d521f64140";
 let VER={seen:0,shown:0};
 function verCheck(force){if(typeof LIVE==="undefined"||!LIVE||APP_BUILD.indexOf("_")===0||VER.shown)return;const t=Date.now();if(!force&&t-VER.seen<10*60000)return;VER.seen=t;
  fetch("index.html?vc="+t,{cache:"no-store"}).then(r=>r.ok?r.text():"").then(h=>{const m=h.match(/const APP_BUILD="([0-9a-f]{8,})"/);if(m&&m[1]!==APP_BUILD)verNew()}).catch(()=>{})}
@@ -9234,10 +9244,10 @@ function vBio(){const can=!isViewer(),cfg=bioCfg();
  const head=`<div class="head"><div><h2>PGT attendance</h2><p>From the fingerprint machine. A day runs from ${cfg.day} to ${cfg.day}; duty starts ${cfg.start}, late after ${cfg.grace} minutes.</p></div>
  <div class="actions">${xbtn("bio")}${can?`<label class="btn" style="cursor:pointer">Upload machine file<input type="file" id="bio-file" accept=".dat,.txt,.csv,.xls,.xlsx" hidden></label><button class="btn" data-act="bio-nos">Machine numbers</button>`:""}</div></div>`;
  const bar=`<div class="panel" style="display:grid;gap:10px">${bioBridgeLine()}<div class="toolbar" style="flex-wrap:wrap;gap:8px"><div class="chips">${[["day","Day"],["month","Month"],["week","Weekly review"]].map(([k,l])=>`<button class="chip" data-bioview="${k}" aria-pressed="${UI.bioView===k}">${l}</button>`).join("")}</div>
-  ${UI.bioView==="day"?`<button class="btn small" data-bio-step="-1" aria-label="Previous day">‹</button><input type="date" id="bio-d" value="${UI.bioD}"><button class="btn small" data-bio-step="1" aria-label="Next day">›</button><button class="btn small" data-bio-step="0">Today</button>`:`<input type="month" id="bio-m" value="${UI.bioM}">`}
+  ${UI.bioView==="io"?bioIoNav():UI.bioView==="day"?`<button class="btn small" data-bio-step="-1" aria-label="Previous day">‹</button><input type="date" id="bio-d" value="${UI.bioD}"><button class="btn small" data-bio-step="1" aria-label="Next day">›</button><button class="btn small" data-bio-step="0">Today</button>`:`<input type="month" id="bio-m" value="${UI.bioM}">`}
   <select id="bio-sp" aria-label="Specialty"><option value="">All specialties</option>${specNames(1).map(s=>`<option ${UI.bioSp===s?"selected":""}>${esc(s)}</option>`).join("")}</select><input type="search" id="bio-q" placeholder="Find a PGT" value="${esc(UI.bioQ)}" style="min-width:150px"></div></div>`;
- return head+(UI.bioView==="week"?brevHtml():bar+(UI.bioView==="month"?bioMonthHtml():bioDayHtml()))}
-const bioMatch=p=>(!UI.bioSp||p.spec===UI.bioSp)&&(!UI.bioQ||(p.name+" "+(p.bioNo||"")).toLowerCase().includes(UI.bioQ.toLowerCase()));
+ return head+(UI.bioView==="week"?brevHtml():UI.bioView==="io"?bar+bioIoHtml():bar+(UI.bioView==="month"?bioMonthHtml():bioDayHtml()))}
+const bioMatch=p=>bioWhereOk(p)&&(!UI.bioSp||p.spec===UI.bioSp)&&(!UI.bioQ||(p.name+" "+(p.bioNo||"")).toLowerCase().includes(UI.bioQ.toLowerCase()));
 function bioDayHtml(){const D=UI.bioD;if(!bioHave(D,D))return`<div class="panel"><p class="subt" style="margin:0">${BIO.err?esc(BIO.err):"Loading punches…"}</p></div>`;
  const{rows,unl}=bioDay(D),can=!isViewer(),R=rows.filter(r=>bioMatch(r.p));
  const cnt=k=>R.filter(r=>k==="Expected"?!r.why:k==="Not on duty"?!!r.why:k==="Present"?(r.st==="Present"||r.st==="Late"):r.st===k).length;
@@ -9260,11 +9270,11 @@ function bioMonthRows(m){const from=m+"-01",last=iso(new Date(+m.slice(0,4),+m.s
   if(r.why)return;o.exp++;if(r.st==="Present"||r.st==="Late"){o.pres++;if(r.hrs!=null){o.hrs+=r.hrs;o.nh++}}if(r.st==="Late")o.late++;if(r.st==="Absent")o.abs++;if(r.st==="Excused")o.exc++})}
  return[...out.values()].filter(o=>o.exp||o.pres)}
 function bioMonthHtml(){const m=UI.bioM,from=m+"-01",last=iso(new Date(+m.slice(0,4),+m.slice(5),0));if(!bioHave(from,last))return`<div class="panel"><p class="subt" style="margin:0">${BIO.err?esc(BIO.err):"Loading punches…"}</p></div>`;
- const R=bioMonthRows(m).filter(o=>bioMatch(o.p)).sort((a,b)=>b.abs-a.abs||b.late-a.late||a.p.name.localeCompare(b.p.name));
- return`<div class="panel" style="display:grid;gap:10px"><h3 style="margin:0">${P(from).toLocaleDateString("en-GB",{month:"long",year:"numeric"})}${last>iso(TODAY)?" · so far":""}</h3>
+ const R=bioMonthRows(m).filter(o=>bioMatch(o.p)&&bioMonthOk(o)).sort((a,b)=>b.abs-a.abs||b.late-a.late||a.p.name.localeCompare(b.p.name));
+ return`<div class="panel" style="display:grid;gap:10px"><h3 style="margin:0">${P(from).toLocaleDateString("en-GB",{month:"long",year:"numeric"})}${last>iso(TODAY)?" · so far":""}</h3>${bioMonthChips()}
  <div class="tblwrap"><table><thead><tr><th>No.</th><th>PGT</th><th class="num">Duty days</th><th class="num">Present</th><th class="num">Late</th><th class="num">Absent</th><th class="num">Excused</th><th class="num">Attendance</th><th class="num">Average hours</th></tr></thead><tbody>
  ${R.map(o=>`<tr><td class="code">${esc(o.no||"—")}</td><td><a href="#pgt-${o.p.id}">Dr. ${esc(o.p.name)}</a><div class="subt">${esc(o.p.spec)}</div></td><td class="num">${o.exp}</td><td class="num">${o.pres}</td><td class="num">${o.late?`<b class="d-amber">${o.late}</b>`:0}</td><td class="num">${o.abs?`<b class="d-red">${o.abs}</b>`:0}</td><td class="num">${o.exc}</td><td class="num">${bioPct(o)!=null?`<b class="${bioPct(o)<75?"d-red":""}">${bioPct(o)}%</b>`:"—"}</td><td class="num">${o.nh?Math.round(o.hrs/o.nh*10)/10:"—"}</td></tr>`).join("")||`<tr><td colspan="9" class="subt">Nobody here.</td></tr>`}</tbody></table></div></div>`}
-EXPORTS.bio=()=>{if(UI.bioView==="month"){const R=bioMonthRows(UI.bioM).filter(o=>bioMatch(o.p));return{file:`PGT attendance ${UI.bioM}`,sheets:[sheetFrom("Month",R.map(o=>({"Machine no.":o.no,"Name":"Dr. "+o.p.name,"Specialty":o.p.spec,"Programme":o.p.program,"Duty days":o.exp,"Present":o.pres,"Late":o.late,"Absent":o.abs,"Excused":o.exc,"Attendance %":bioPct(o)??"","Average hours":o.nh?Math.round(o.hrs/o.nh*10)/10:""})))]}}
+EXPORTS.bio=()=>{if(UI.bioView==="month"){const R=bioMonthRows(UI.bioM).filter(o=>bioMatch(o.p)&&bioMonthOk(o));return{file:`PGT attendance ${UI.bioM}`,sheets:[sheetFrom("Month",R.map(o=>({"Machine no.":o.no,"Name":"Dr. "+o.p.name,"Specialty":o.p.spec,"Programme":o.p.program,"Duty days":o.exp,"Present":o.pres,"Late":o.late,"Absent":o.abs,"Excused":o.exc,"Attendance %":bioPct(o)??"","Average hours":o.nh?Math.round(o.hrs/o.nh*10)/10:""})))]}}
  const{rows}=bioDay(UI.bioD);return{file:`PGT attendance ${UI.bioD}`,sheets:[sheetFrom(UI.bioD,rows.filter(r=>bioMatch(r.p)).map(r=>({"Machine no.":r.no,"Name":"Dr. "+r.p.name,"Specialty":r.p.spec,"Programme":r.p.program,"In":bioHM(r.first),"Out":bioHM(r.last),"Hours":r.hrs??"","Status":r.st,"Reason":r.why||(r.ex?r.ex.why+(r.ex.note?": "+r.ex.note:""):""),"Notes":r.notes.join("; ")})))]}};
 
 /* ---------- page controls ---------- */
@@ -10939,6 +10949,327 @@ function bioNamesLine(){const s=BIO.st;if(!s||s.error)return"";const keys=(s.key
  if(line)h=h.replace('</h3>','</h3>'+line);
  if(L.some(x=>!x.off))h=h.replace('<div class="actions" style="justify-content:flex-start"><button class="btn small primary" data-act="biop-add">','<p class="subt" style="margin:0">The office computer adds new people within its next round (every few minutes). Then enrol each person\'s fingers on the machine under their number.</p><div class="actions" style="justify-content:flex-start"><button class="btn small primary" data-act="biop-add">');
  return h}}
+/* ---------- PGT attendance: in and out for every day, more filters (p89; no SQL) ----------
+   - "In and out" view (UI.bioView="io", week from UI.ioW, a Monday): every PGT, every day of the week, with the time
+     in and out (next morning for an overnight duty), the duty recorded and the status, so the punches can be held
+     against the duty roster. Filters: All, absent on any day, late on any day, left early / no out punch. Excel.
+   - Where filter on Day, Month and In and out (UI.bioWh): at RIC, not at RIC, or one place (bioWhereNow: where the
+     PGT is now). bioMatch is a const: changed through a rep in build.py to call bioWhereOk.
+   - Month view: All, absent at least once, late at least once, below 75% (UI.bioMF; bioMonthOk, a rep in build.py).
+   - A review page (#brev-<id>): "The whole week" under the review, each PGT's in and out on every day, with the
+     duty chosen where there is one. */
+UI.bioWh=UI.bioWh||"";UI.bioMF=UI.bioMF||"all";UI.ioF=UI.ioF||"all";UI.ioW=UI.ioW||brevMon(iso(TODAY));
+const bioWhereOf=p=>{try{return typeof bioWhereNow==="function"?bioWhereNow(p)||"At RIC":"At RIC"}catch(e){return"At RIC"}};
+function bioWhereOk(p){const w=UI.bioWh;if(!w)return true;const n=bioWhereOf(p);return w==="ric"?n==="At RIC":w==="out"?n!=="At RIC":n===w}
+function bioWhereSel(){const L=[...new Set(DB.pgts.filter(p=>p.bioNo!=null&&String(p.bioNo).trim()).map(bioWhereOf))].filter(x=>x!=="At RIC").sort();
+ return`<select id="bio-wh" aria-label="Where"><option value="">At RIC and away</option><option value="ric" ${UI.bioWh==="ric"?"selected":""}>At RIC</option><option value="out" ${UI.bioWh==="out"?"selected":""}>Not at RIC</option>${L.map(x=>`<option value="${esc(x)}" ${UI.bioWh===x?"selected":""}>${esc(x)}</option>`).join("")}</select>`}
+const BIO_MF=[["all","All"],["abs","Absent at least once"],["late","Late at least once"],["low","Below 75%"]];
+function bioMonthOk(o){const f=UI.bioMF;if(f==="abs")return o.abs>0;if(f==="late")return o.late>0;if(f==="low"){const v=bioPct(o);return v!=null&&v<75}return true}
+const bioMonthChips=()=>`<div class="chips" id="bio-mf">${BIO_MF.map(([k,l])=>`<button class="chip" data-biomf="${k}" aria-pressed="${UI.bioMF===k}">${l}</button>`).join("")}</div>`;
+
+/* ---------- the week of ins and outs ---------- */
+const IO_F=[["all","All"],["abs","Absent on any day"],["late","Late on any day"],["short","Left early or no out punch"]];
+const ioDays=from=>{const L=[];for(let i=0;i<7;i++){const D=bioAdd(from,i);if(D<=iso(TODAY))L.push(D)}return L};
+const ioDayTxt=D=>P(D).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
+function ioDutyTxt(r){const rec=r.bdRec;if(!rec)return"";const d=bdFind(rec.k),n=bdNon(rec.k);return d?d.n:n?n[1]:""}
+function ioShort(r){return!r.why&&!r.ex&&(r.st==="Present"||r.st==="Late")&&(r.bdFlag||!r.last||(r.notes||[]).some(n=>/left|no out|short/i.test(n)))}
+function ioRows(from){const M=new Map(),days=ioDays(from);
+ days.forEach(D=>bioDay(D).rows.forEach(r=>{if(!bioMatch(r.p))return;if(!M.has(r.p.id))M.set(r.p.id,{p:r.p,no:r.no||"",d:{}});M.get(r.p.id).d[D]=r}));
+ const f=UI.ioF,ok=o=>{const R=Object.values(o.d);return f==="abs"?R.some(r=>r.st==="Absent"):f==="late"?R.some(r=>r.st==="Late"):f==="short"?R.some(ioShort):true};
+ return{days,rows:[...M.values()].filter(ok).sort((a,b)=>specIdx(a.p.spec)-specIdx(b.p.spec)||a.p.name.localeCompare(b.p.name))}}
+function ioCell(r){if(!r)return`<td class="subt">—</td>`;const i=bioHM(r.first),o=bioHM(r.last),dt=ioDutyTxt(r);
+ const tone=r.st==="Absent"?"d-red":r.st==="Late"||ioShort(r)?"d-amber":"";
+ const io=i&&o?`${i}–${o}${r.lastNext?"<sup>+1</sup>":""}`:i?`${i} in · no out`:o?`no in · ${o} out`:"";
+ return`<td class="io-c" data-io="${esc(r.p.id)}|${esc(r.d||"")}"><div class="${tone}" style="white-space:nowrap;font-variant-numeric:tabular-nums">${io||(r.why?"":"no punch")}</div>
+  <div class="subt" style="white-space:nowrap">${esc(r.why?r.why.replace(/^On rotation · /,"Rotation: "):r.ex?r.ex.why:r.st)}${dt&&!r.why?` · ${esc(dt)}`:""}</div></td>`}
+function bioIoNav(){const from=UI.ioW,to=bioAdd(from,6);
+ return`<button class="btn small" data-iow="-7" aria-label="Previous week">‹</button><b id="io-week">${brevWeekTxt(from,to)}</b><button class="btn small" data-iow="7" aria-label="Next week">›</button><button class="btn small" data-iow="0">This week</button>`}
+function bioIoHtml(){const from=UI.ioW,to=bioAdd(from,6);
+ if(from>iso(TODAY))return`<div class="panel empty">This week has not started yet.</div>`;
+ if(!bioHave(from,to))return`<div class="panel"><p class="subt" style="margin:0">${BIO.err?esc(BIO.err):"Loading punches…"}</p></div>`;
+ const{days,rows}=ioRows(from);days.forEach(D=>rows.forEach(o=>{if(o.d[D])o.d[D].d=D}));
+ return`<div class="panel" style="display:grid;gap:10px" id="bio-io"><h3 style="margin:0">In and out, ${brevWeekTxt(from,to)}</h3>
+ <p class="subt" style="margin:0">Every PGT's first punch in and last punch out on each day (<sup>+1</sup>: out the next morning after an overnight duty), with the duty recorded for the day. Compare with the duty roster; use <b>Duty</b> on the Day view to record a different duty.</p>
+ <div class="chips">${IO_F.map(([k,l])=>`<button class="chip" data-iof="${k}" aria-pressed="${UI.ioF===k}">${l}</button>`).join("")}</div>
+ <div class="tblwrap"><table id="io-tbl"><thead><tr><th>PGT</th>${days.map(D=>`<th>${ioDayTxt(D)}</th>`).join("")}</tr></thead><tbody>
+ ${rows.map(o=>`<tr><td><a href="#pgt-${o.p.id}">Dr. ${esc(o.p.name)}</a><div class="subt">${esc(o.p.spec)}${o.no?` · No. ${esc(o.no)}`:""}</div></td>${days.map(D=>ioCell(o.d[D])).join("")}</tr>`).join("")||`<tr><td colspan="8" class="subt">Nobody here.</td></tr>`}
+ </tbody></table></div></div>`}
+{const _v=vBio;vBio=function(){let h=_v();h=h.replace('<input type="search" id="bio-q"',bioWhereSel()+'<input type="search" id="bio-q"');
+ h=h.replace(/<button class="chip" data-bioview="week"/,`<button class="chip" data-bioview="io" aria-pressed="${UI.bioView==="io"}">In and out</button><button class="chip" data-bioview="week"`);return h}}
+{const _e=EXPORTS.bio;EXPORTS.bio=()=>{if(UI.bioView!=="io")return _e();const{days,rows}=ioRows(UI.ioW);
+ const wide=rows.map(o=>{const r={"Machine no.":o.no,"Name":"Dr. "+o.p.name,"Specialty":o.p.spec,"Where now":bioWhereOf(o.p)};days.forEach(D=>{const x=o.d[D];r[ioDayTxt(D)]=x?`${bioHM(x.first)||""}${x.first||x.last?"–":""}${bioHM(x.last)||""}${x.lastNext?" (+1)":""} ${x.why||x.st}`.trim():""});return r});
+ const long=[];rows.forEach(o=>days.forEach(D=>{const x=o.d[D];if(!x)return;long.push({"Date":D,"Day":P(D).toLocaleDateString("en-GB",{weekday:"long"}),"Machine no.":o.no,"Name":"Dr. "+o.p.name,"Specialty":o.p.spec,"In":bioHM(x.first)||"","Out":(bioHM(x.last)||"")+(x.lastNext?" (next day)":""),"Hours":x.hrs??"","Duty":ioDutyTxt(x),"Status":x.st,"Reason":x.why||(x.ex?x.ex.why:""),"Notes":(x.notes||[]).join("; ")})}));
+ return{file:`PGT attendance in and out, week of ${UI.ioW}`,sheets:[sheetFrom("Week",wide),sheetFrom("Each day",long)]}}}
+document.addEventListener("click",e=>{const t=e.target.closest("[data-iow],[data-iof],[data-biomf]");if(!t||!DB)return;
+ if(t.dataset.iow!=null){const n=+t.dataset.iow;UI.ioW=n===0?brevMon(iso(TODAY)):bioAdd(UI.ioW,n);return render()}
+ if(t.dataset.iof){UI.ioF=t.dataset.iof;return render()}
+ if(t.dataset.biomf){UI.bioMF=t.dataset.biomf;return render()}});
+document.addEventListener("change",e=>{if(e.target.id!=="bio-wh"||!DB)return;UI.bioWh=e.target.value;render()});
+
+/* ---------- a review page: the whole week ---------- */
+function brevWeekGrid(r){const rows=r&&r.rows||[];if(!rows.length)return"";const days=[];for(let i=0;i<7;i++){const D=bioAdd(r.from,i);if(rows.some(o=>o.days.some(x=>x.d===D)))days.push(D)}
+ const cell=(o,D)=>{const x=o.days.find(y=>y.d===D);if(!x)return`<td class="subt">—</td>`;const key=o.pid+"|"+D,k=typeof brevChoice==="function"&&brevV2(r)?brevChoice(r,key):"";
+  const tone=x.s==="Absent"?"d-red":x.s==="Late"||x.x?"d-amber":"",io=x.i&&x.o?`${x.i}–${x.o.replace(" next day","<sup>+1</sup>")}`:x.i?`${x.i} in · no out`:x.o?`no in · ${x.o.replace(" next day","<sup>+1</sup>")} out`:x.w?"":"no punch";
+  return`<td><div class="${tone}" style="white-space:nowrap;font-variant-numeric:tabular-nums">${io}</div><div class="subt" style="white-space:nowrap">${esc(x.w||x.s)}${k?` · <b>${esc(bdName(k,brevDuties(r)))}</b>`:""}</div></td>`};
+ return`<details class="panel" id="brev-week" style="display:grid;gap:8px" open><summary style="cursor:pointer;font-weight:700">The whole week: in and out of every PGT</summary>
+ <p class="subt" style="margin:0">Each PGT's first punch in and last punch out on every day of the week (<sup>+1</sup>: the next morning), with the duty chosen in the review, to compare with the duty roster.</p>
+ <div class="tblwrap"><table><thead><tr><th>PGT</th>${days.map(D=>`<th>${ioDayTxt(D)}</th>`).join("")}</tr></thead><tbody>
+ ${rows.map(o=>`<tr><td><a href="#pgt-${o.pid}">Dr. ${esc(o.n)}</a>${o.no?`<div class="subt">No. ${esc(o.no)}</div>`:""}</td>${days.map(D=>cell(o,D)).join("")}</tr>`).join("")}</tbody></table></div></details>`}
+{const _v=vBrev;vBrev=function(){const h=_v(),r=brevGet(route.id);if(!r)return h;return h+brevWeekGrid(r)}}
+/* ---------- History lists folded until tapped (p90; no SQL) ----------
+   Every panel on a page that starts with a "History…" heading (workshop, exam, orientation pages and any added
+   later) is shown as one line, "History · N", and opens when tapped. Opened ones stay open while the page is
+   redrawn (HF.open, per page). A panel marked data-nofold stays as it is (the exam's own History tab). */
+const HF={open:new Set()};
+function histFold(){const M=document.getElementById("main");if(!M)return;
+ M.querySelectorAll(".panel").forEach(p=>{if(p.tagName==="DETAILS"||p.dataset.folded||p.hasAttribute("data-nofold"))return;const h=p.firstElementChild;
+  if(!h||h.tagName!=="H3"||!/^history\b/i.test(h.textContent.trim()))return;
+  const title=h.textContent.trim(),n=[...p.querySelectorAll("tbody tr")].filter(tr=>!tr.querySelector(".empty")).length+p.querySelectorAll("li").length;
+  const det=document.createElement("details");det.className=p.className+" hist-fold";det.dataset.folded="1";if(p.id)det.id=p.id;
+  const sum=document.createElement("summary");sum.className="hist-sum";sum.textContent=title+(n?` · ${n}`:"");
+  h.remove();det.append(sum,...p.childNodes);p.replaceWith(det);
+  const key=location.hash+"|"+title;if(HF.open.has(key))det.open=true;
+  det.addEventListener("toggle",()=>{det.open?HF.open.add(key):HF.open.delete(key)})})}
+{const st=()=>{const M=document.getElementById("main");if(!M)return;new MutationObserver(histFold).observe(M,{childList:true,subtree:true});histFold()};
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st()}
+/* ---------- Workshops: registrants confirm attendance themselves; posters (p91; sql/19_ws_confirm_poster.sql) ----------
+   Confirm attendance:
+   - Workshop page → Registration: "Ask to confirm on WhatsApp" gives each registrant holding a seat (Confirmed,
+     Payment to verify, Awaiting payment) who has not answered yet their own link ?wsc=<workshop>.<registration>.<key>
+     (key r.ck, made here and saved with the registration; r.wscAsk = when asked) and opens the WhatsApp page.
+   - The registrant opens the link (no sign-in), sees the workshop and chooses "Yes, I will attend", "Not sure yet"
+     or "No, I cannot attend", with an optional note: dme_wsc_set saves r.rsvp {v,at,n} and a line in the history.
+     They can open the link again and change it until the day of the workshop.
+   - The registration panel shows the answers (counts and a pill by each name). The status is not changed by the
+     link; "Move the N who cannot attend to Cancelled" does that in one go (seats then go to the waiting list).
+   Posters:
+   - A picture of the poster per workshop (made smaller in the browser: at most 1600 px, JPEG) kept in its own table
+     (dme_ws_poster, dme_ws_poster_get/set) so loading the app stays quick; fetched when a workshop page opens (WSP).
+   - Shown on the workshop page (tap to see it full size, download), at the top of the online registration form and
+     on the confirm-attendance page. Prototype: kept in DB.wsPosterLocal. */
+const WSC_V={yes:["Will attend","p-ric"],maybe:["Not sure yet","p-pause"],no:["Cannot attend","p-bad"]};
+const wscKey=()=>{const a=new Uint8Array(8);(window.crypto||{}).getRandomValues?crypto.getRandomValues(a):a.forEach((_,i)=>a[i]=Math.random()*256);return[...a].map(x=>"abcdefghjkmnpqrstuvwxyz23456789"[x%31]).join("")+"x"+Date.now().toString(36).slice(-3)};
+const wscLink=(w,r)=>`${LIVE?pubBase():"https://dme.ric.example/"}?wsc=${encodeURIComponent(w.id)}.${encodeURIComponent(r.id)}.${r.ck}`;
+const wscOf=r=>r&&r.rsvp&&WSC_V[r.rsvp.v]?r.rsvp:null;
+const wscTargets=w=>regsOf(w).filter(r=>holdsSeat(r)&&!wscOf(r));
+function wscCounts(w){const S=regsOf(w).filter(holdsSeat),c={yes:0,maybe:0,no:0,wait:0,not:0,all:S.length};S.forEach(r=>{const a=wscOf(r);if(a)c[a.v]++;else if(r.wscAsk)c.wait++;else c.not++});return c}
+const wscPill=r=>{const a=wscOf(r);if(a){const[t,c]=WSC_V[a.v];return` <span class="pill ${c}" title="${esc(a.n||"")}">${t}</span>${a.n?`<div class="subt">“${esc(a.n)}”</div>`:""}`}return r.wscAsk&&holdsSeat(r)?' <span class="pill p-done">Asked, no reply</span>':""};
+const wscText=w=>`Dear {name},\nYou are registered for ${w.title}${w.date?` on ${fd(w.date)}`:""}${w.venue?` at ${w.venue}`:""}. Please tell us whether you will attend. Tap the link and choose:\n{link}\nDME&T office, RIC`;
+function wscAsk(w){const L=wscTargets(w).filter(r=>r.a&&r.a.mobile);if(!L.length){toast("Everyone holding a seat has answered, or has no mobile number");return}
+ const at=new Date().toISOString();L.forEach(r=>{if(!r.ck)r.ck=wscKey();r.wscAsk=at});wlog(w,`Asked ${L.length} to confirm attendance through the link`);persist();
+ UI.msg.text=wscText(w);msgSet(L.map(r=>{const x=recReg(w,r);x.vars={...x.vars,link:wscLink(w,r)};return x}),"wsc");toast(`${L.length} added to the WhatsApp message`)}
+{const _p=regPanel;regPanel=function(w){let h=_p(w);if(!h||w.stage<4||w.stage>=6)return h;const c=wscCounts(w),can=!isViewer();
+ const box=`<div class="flag info" id="wsc-box" style="display:grid;gap:8px;margin:0"><b>Will they attend?</b>
+  <span>${c.all?`<b>${c.yes}</b> will attend · <b>${c.maybe}</b> not sure · <b>${c.no}</b> cannot attend · <b>${c.wait}</b> asked, no reply${c.not?` · <b>${c.not}</b> not asked yet`:""} (of ${c.all} holding a seat)`:"Nobody holds a seat yet."}</span>
+  <span class="subt">Each person gets their own link on WhatsApp and answers themselves; the answer appears here.</span>
+  ${can&&c.all?`<div class="actions" style="justify-content:flex-start">${wscTargets(w).length?`<button class="btn small primary" data-act="wsc-ask">Ask ${wscTargets(w).length} to confirm on WhatsApp</button>`:""}${c.no?`<button class="btn small" data-act="wsc-cancel">Move the ${c.no} who cannot attend to Cancelled</button>`:""}</div>`:""}</div>`;
+ h=h.replace('<div class="chips">',box+'<div class="chips">');
+ regsOf(w).forEach(r=>{const p=wscPill(r);if(!p)return;const k=`<select data-rgmove="${r.id}"`,i=h.indexOf(k);if(i<0)return;const s=h.lastIndexOf("<tr>",i),b=h.indexOf("</b>",s);if(s<0||b<0||b>i)return;h=h.slice(0,b+4)+p+h.slice(b+4)});
+ return h}}
+document.addEventListener("click",e=>{const b=e.target.closest('[data-act="wsc-ask"],[data-act="wsc-cancel"]');if(!b||!DB||isViewer())return;const w=DB.workshops.find(x=>x.id===route.id);if(!w)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(b.dataset.act==="wsc-ask")return wscAsk(w);
+ if(!RM_ARM(b,"Tap again to cancel them"))return;const L=regsOf(w).filter(r=>holdsSeat(r)&&wscOf(r)&&wscOf(r).v==="no");let n=0;
+ L.forEach(r=>{if(regMove(w,r,"Cancelled")){r.note=[r.note,"Said through the link that they cannot attend"].filter(Boolean).join("; ");n++}});persist();toast(`${n} moved to Cancelled`);render()},true);
+
+/* ---------- the page the registrant opens ---------- */
+let WSCP={wid:"",rid:"",key:"",x:null,err:"",done:"",inApp:false,img:null};
+async function wscApi(fn,args){if(LIVE){const x=await SYNC.sb.rpc(fn,args);if(x.error)throw x.error;return x.data}
+ const w=DB.workshops.find(z=>z.id===args.p_wid),r=w&&regsOf(w).find(z=>z.id===args.p_rid);if(!r||!args.p_key||r.ck!==args.p_key)return{error:"not_found"};
+ const past=!!(w.date&&w.date<iso(TODAY));
+ if(fn==="dme_wsc_get")return{ok:true,w:{id:w.id,title:w.title,date:w.date,venue:w.venue,dept:w.dept,focal:w.focal,past},r:{name:stripOther(r.a.name),status:r.status,rsvp:r.rsvp||null}};
+ if(!WSC_V[args.p_v])return{error:"invalid"};if(r.status==="Cancelled")return{error:"cancelled"};if(past)return{error:"past"};
+ r.rsvp={v:args.p_v,at:new Date().toISOString(),n:String(args.p_note||"").trim().slice(0,300)};w.log.push({at:r.rsvp.at,by:stripOther(r.a.name)||"Participant",what:"Attendance link: "+WSC_V[args.p_v][0].toLowerCase()});persist();return{ok:true,v:args.p_v}}
+async function wscPublicPage(v,inApp){if(!inApp)document.body.classList.add("public");const[a,b,c]=String(v||"").split(".");WSCP={wid:a||"",rid:b||"",key:c||"",x:null,err:"",done:"",inApp:!!inApp,img:null};
+ let x=null;try{x=await wscApi("dme_wsc_get",{p_wid:WSCP.wid,p_rid:WSCP.rid,p_key:WSCP.key})}catch(e){}WSCP.x=x&&x.ok?x:null;WSCP.err=x?(x.ok?"":"bad"):"net";wscRender();
+ if(WSCP.x){const img=await wspGet(WSCP.wid);if(img){WSCP.img=img;wscRender()}}}
+function wscShell(h){if(WSCP.inApp){const x=document.getElementById("wschost");if(x)x.innerHTML=h;return}pubShell(h)}
+function wscRender(){const X=WSCP.x,head=formHead(null,"Will you attend?",X?esc(X.w.title||""):"Department of Medical Education and Training");
+ if(!X)return wscShell(`<div class="panel fbform">${head}<p>${WSCP.err==="net"?"Could not connect. Check the internet and reload the page.":"This link is not valid. Ask the DME&T office for your link."}</p></div>`);
+ const w=X.w,r=X.r,a=r.rsvp&&WSC_V[r.rsvp.v]?r.rsvp:null,poster=WSCP.img?`<img src="${WSCP.img}" alt="Workshop poster" class="wsp-pub">`:"";
+ const info=`<p style="margin:0">Dear <b>${esc(r.name||"participant")}</b>, you are registered for <b>${esc(w.title||"")}</b>${w.date?` on <b>${fd(w.date)}</b>`:""}${w.venue?` at ${esc(w.venue)}`:""}.</p>`;
+ if(WSCP.done)return wscShell(`<div class="panel fbform" id="wsc-thanks">${head}${poster}<div class="flag ok" style="display:grid;gap:6px;text-align:center;padding:22px"><b style="font-size:21px">Thank you</b><span>Your answer: <b>${esc(WSC_V[WSCP.done][0])}</b>. The DME&T office has it. You can open this link again to change it.</span></div></div>`);
+ if(r.status==="Cancelled")return wscShell(`<div class="panel fbform">${head}${poster}${info}<p>Your registration has been cancelled. Contact the DME&T office if this is not right.</p></div>`);
+ if(w.past)return wscShell(`<div class="panel fbform">${head}${poster}${info}<p>This workshop has taken place. Thank you.</p></div>`);
+ wscShell(`<div class="panel fbform" id="wsc-form" style="display:grid;gap:12px">${head}${info}
+  ${a?`<div class="flag info" style="margin:0">Your answer so far: <b>${esc(WSC_V[a.v][0])}</b>. You can change it.</div>`:""}
+  <div class="wsc-opts" style="display:grid;gap:10px">${[["yes","Yes, I will attend","primary"],["maybe","Not sure yet",""],["no","No, I cannot attend","danger"]].map(([k,l,c])=>`<button type="button" class="btn ${c}" data-wscv="${k}" style="padding:14px;font-size:17px">${l}</button>`).join("")}</div>
+  <label class="f">Note for the DME&T office <span class="h">optional</span><input id="wsc-note" maxlength="300" value="${esc(a&&a.n||"")}" placeholder="e.g. I will come after 10 a.m."></label>
+  <div class="err" id="wsc-err" role="alert"></div>${poster}</div>`)}
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-wscv]");if(!b||!WSCP.x)return;e.preventDefault();const v=b.dataset.wscv,note=(document.getElementById("wsc-note")||{}).value||"";
+ document.querySelectorAll("[data-wscv]").forEach(x=>x.disabled=true);b.textContent="Sending…";let x=null;try{x=await wscApi("dme_wsc_set",{p_wid:WSCP.wid,p_rid:WSCP.rid,p_key:WSCP.key,p_v:v,p_note:note})}catch(z){}
+ if(x&&x.ok){WSCP.done=v;WSCP.x.r.rsvp={v,n:note};window.scrollTo(0,0);return wscRender()}
+ if(x&&x.error==="cancelled"){WSCP.x.r.status="Cancelled";return wscRender()}if(x&&x.error==="past"){WSCP.x.w.past=true;return wscRender()}
+ wscRender();const er=document.getElementById("wsc-err");if(er)er.textContent=x?"Could not save. Please try again.":"Could not connect. Check the internet and try again."});
+
+/* ---------- posters ---------- */
+const WSP={};
+async function wspGet(wid,force){if(!force&&WSP[wid]!==undefined)return WSP[wid];
+ if(!LIVE){WSP[wid]=((DB&&DB.wsPosterLocal)||{})[wid]||null;return WSP[wid]}
+ try{const{data,error}=await SYNC.sb.rpc("dme_ws_poster_get",{p_wid:wid});if(error||!data||data.error){WSP[wid]=null;return null}WSP[wid]=data.img||null}catch(e){return null}return WSP[wid]}
+async function wspSet(wid,img){if(!LIVE){DB.wsPosterLocal={...(DB.wsPosterLocal||{})};if(img)DB.wsPosterLocal[wid]=img;else delete DB.wsPosterLocal[wid];persist();WSP[wid]=img||null;return{ok:true}}
+ const{data,error}=await SYNC.sb.rpc("dme_ws_poster_set",{p_wid:wid,p_img:img||""});if(error)return{error:/function|does not exist|schema cache/i.test(error.message||"")?"nosql":error.message};if(data&&data.error)return data;WSP[wid]=img||null;return{ok:true}}
+function wspShrink(file){return new Promise((res,rej)=>{if(!/^image\/(jpeg|png|webp|gif|bmp)$/i.test(file.type||""))return rej(new Error("Choose a picture (JPG or PNG). Save a PDF poster as a picture first."));
+ const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);const M=1600,k=Math.min(1,M/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement("canvas");
+  c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+  let q=.86,d=c.toDataURL("image/jpeg",q);while(d.length>2800000&&q>.4){q-=.12;d=c.toDataURL("image/jpeg",q)}res(d)};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("This picture could not be read."))};im.src=u})}
+function wspThumb(w){const img=WSP[w.id];if(img===undefined){wspGet(w.id).then(()=>{if(WSP[w.id]!==undefined&&route.v==="ws"&&route.id===w.id)render()});return""}
+ const can=!isViewer();
+ if(!img)return can?`<div class="wsp-none"><label class="btn small" style="cursor:pointer">Add the poster<input type="file" accept="image/*" data-wspfile="${esc(w.id)}" hidden></label></div>`:"";
+ return`<figure class="wsp-fig" id="wsp-fig"><button type="button" class="wsp-thumb" data-act="wsp-view" aria-label="See the poster full size"><img src="${img}" alt="Poster: ${esc(w.title)}"></button>
+  <figcaption class="actions" style="justify-content:center;gap:6px"><button class="btn small" data-act="wsp-view">See poster</button>${can?`<label class="btn small" style="cursor:pointer">Replace<input type="file" accept="image/*" data-wspfile="${esc(w.id)}" hidden></label><button class="btn small" data-act="wsp-del">Remove</button>`:""}</figcaption></figure>`}
+{const _v=vWs;vWs=function(){const h=_v(),w=DB.workshops.find(x=>x.id===route.id);if(!w)return h;const t=wspThumb(w);if(!t)return h;
+ return h.replace('<div class="stepper">',`<div class="wsp-row">${t}</div><div class="stepper">`)}}
+document.addEventListener("change",async e=>{const f=e.target.closest("[data-wspfile]");if(!f||!DB||isViewer()||!f.files||!f.files[0])return;const w=DB.workshops.find(x=>x.id===f.dataset.wspfile);if(!w)return;
+ toast("Preparing the poster…");let img;try{img=await wspShrink(f.files[0])}catch(z){toast(z.message);return}
+ const x=await wspSet(w.id,img);if(!x.ok){toast(x.error==="nosql"?"Posters need 19_ws_confirm_poster.sql to be run in Supabase first":"Could not save the poster: "+(x.error||""));return}
+ wlog(w,"Poster added");persist();toast("Poster saved");render()});
+document.addEventListener("click",async e=>{const b=e.target.closest('[data-act="wsp-view"],[data-act="wsp-del"]');if(!b||!DB)return;const w=DB.workshops.find(x=>x.id===route.id);if(!w)return;e.preventDefault();
+ if(b.dataset.act==="wsp-view"){const img=WSP[w.id];if(!img)return;openSheet("Poster · "+w.title,`<img src="${img}" alt="Poster" style="width:100%;height:auto;border-radius:8px;border:1px solid var(--line)"><a class="btn" download="${esc((w.title||"Workshop").replace(/[^\w ]+/g,"").trim()||"Workshop")} poster.jpg" href="${img}" style="justify-self:start">Download the poster</a>`);return}
+ if(isViewer()||!RM_ARM(b,"Tap again to remove"))return;const x=await wspSet(w.id,"");if(!x.ok){toast("Could not remove it");return}wlog(w,"Poster removed");persist();toast("Poster removed");render()});
+/* the poster at the top of the online registration form (?reg=<workshop>) */
+{const q=new URLSearchParams(location.search),wid=q.get("reg");if(wid){let n=0;const t=setInterval(async()=>{n++;if(n>40)return clearInterval(t);
+  const f=document.querySelector("#main .fbform");if(!f||typeof SYNC==="undefined"||(LIVE&&!SYNC.sb))return;clearInterval(t);const img=await wspGet(wid);
+  if(img&&!f.querySelector(".wsp-pub")){const h=f.querySelector(".fbhead");const el=document.createElement("img");el.src=img;el.alt="Workshop poster";el.className="wsp-pub";if(h)h.after(el);else f.prepend(el)}},500)}}
+/* ---------- Item analysis for the paper setters (p92; no SQL) ----------
+   Exam → Item analysis → "For paper setters": a report to send to the people who wrote the questions, with no
+   candidate names, scores or answers. Whole paper or one section (s.sections). For each question: % correct,
+   discrimination, point-biserial, how often each option was chosen, what to look at, and a plain recommendation
+   (iaAdvice: check the key / remove or rewrite / rewrite / improve the options / keep). Print or save as PDF
+   (a page in a new window) or Excel (EXPORTS.omrsetter). The full Excel with candidates stays for the office. */
+function iaAdvice(i){if(i.dropped)return["Dropped","Already removed from marking"];if(i.nokey)return["No key","No key was entered"];
+ const f=new Set((i.flags||[]).map(x=>x[0]));
+ if(f.has("key"))return["Check the key","Check the answer key first; if the key is right, rewrite the question"];
+ if(f.has("neg"))return["Remove or rewrite","Weaker candidates did better than stronger ones: the question may be misleading or ambiguous"];
+ if(f.has("easy"))return["Make harder","Almost everyone answered correctly: make the options more plausible or test a higher level"];
+ if(f.has("weak")||f.has("hard"))return["Rewrite",f.has("hard")?"Very few answered correctly and it did not separate stronger from weaker candidates well: check the wording and the level":"It did not separate stronger from weaker candidates: make the stem clearer and the options more plausible"];
+ if(f.has("nfd"))return["Improve the options","Some wrong options were hardly chosen: replace them with more plausible ones"];
+ return["Keep","Works well"]}
+function iaSetterData(x,sp,sec){const R=iaData(x,sp);if(!R||!R.rows.length)return null;const secs=(R.s.sections||[]).map(z=>z.name).filter(Boolean);
+ const items=R.items.filter(i=>!sec||(i.sec||"")===sec||(!i.sec&&(i.dropped||i.nokey)&&(R.s.sections||[]).some(z=>z.name===sec&&i.q>=z.from&&i.q<=z.to)));
+ return{R,items,secs,L:"ABCDE".slice(0,R.s.opts).split("")}}
+const iaPct=v=>Math.round(v*1000)/10;
+function iaSetterRows(D){return D.items.map(i=>{const[a,why]=iaAdvice(i);if(i.dropped||i.nokey)return{"Q":i.q,"Section":i.sec||"","Recommendation":a,"Why":why};
+ return{"Q":i.q,"Section":i.sec,"Key":i.key,"Correct %":iaPct(i.P),"Discrimination":+i.D.toFixed(2),"Point-biserial":+i.rpb.toFixed(2),...Object.fromEntries(D.L.map(l=>[l+" chosen %",iaPct(i.opt[l].all/D.R.n)])),"Blank %":iaPct(i.blank/D.R.n),"To look at":(i.flags||[]).map(f=>f[1]).join("; "),"Recommendation":a,"Why":why}})}
+const IA_GUIDE=[["Correct %","Share of candidates who chose the right answer. 30–80% is the useful range; over 90% is too easy, under 20% too hard."],["Discrimination","Correct answers in the top 27% of candidates minus the bottom 27%. 0.30 or more is good, 0.20–0.29 fair, under 0.20 poor; negative means weaker candidates did better."],["Point-biserial","How well the question agrees with the rest of the paper. Over 0.20 is good; near zero or negative needs checking."],["Options chosen","A wrong option chosen by fewer than 5% is not doing its job and should be replaced."]];
+EXPORTS.omrsetter=(xid,sp,sec)=>{sp=decodeURIComponent(sp||"");sec=decodeURIComponent(sec||"");const x=DB.exams.find(e=>e.id===xid),D=iaSetterData(x,sp,sec||"");if(!D)return{file:"Item analysis",sheets:[sheetFrom("Questions",[])]};
+ const cnt={};D.items.forEach(i=>{const a=iaAdvice(i)[0];cnt[a]=(cnt[a]||0)+1});
+ const sum=[{"Exam":`${x.title} · ${x.session}`,"Paper":sp,"Section":sec||"Whole paper","Candidates":D.R.n,"Questions":D.items.length,"Reliability of the whole paper (KR-20)":D.R.kr20==null?"":+D.R.kr20.toFixed(2),...Object.fromEntries(Object.entries(cnt).map(([k,v])=>[k,v]))}];
+ return{file:`Item analysis for paper setters ${sp}${sec?" "+sec:""} ${x.session}`,sheets:[sheetFrom("Summary",sum),sheetFrom("Questions",iaSetterRows(D)),sheetFrom("How to read",IA_GUIDE.map(([a,b])=>({"Figure":a,"Meaning":b})))]}};
+function iaSetterPrint(x,sp,sec){const D=iaSetterData(x,sp,sec);if(!D){toast("No results for this paper yet");return}const w=window.open("","_blank");if(!w){toast("Allow pop-ups to print");return}
+ const R=D.R,cnt={};D.items.forEach(i=>{const a=iaAdvice(i)[0];cnt[a]=(cnt[a]||0)+1});const tone=a=>a==="Keep"?"#1b6e3a":a==="Check the key"||a==="Remove or rewrite"?"#a11d2b":"#8a5a00";
+ const rows=D.items.map(i=>{const[a,why]=iaAdvice(i);if(i.dropped||i.nokey)return`<tr><td class="c"><b>${i.q}</b></td><td colspan="${5+D.L.length}">${esc(why)}</td><td style="color:${tone(a)}"><b>${esc(a)}</b></td></tr>`;
+  return`<tr><td class="c"><b>${i.q}</b></td><td class="c">${esc(i.key)}</td><td class="c">${Math.round(i.P*100)}%</td><td class="c" style="${i.D<0?"color:#a11d2b;font-weight:700":i.D<.2?"color:#8a5a00":""}">${iaD(i.D)}</td><td class="c">${iaD(i.rpb)}</td>
+   ${D.L.map(l=>`<td class="c" style="${i.key.includes(l)?"font-weight:700;background:#e7f3ea":i.nfd.includes(l)?"color:#999":""}">${Math.round(i.opt[l].all/R.n*100)}%</td>`).join("")}<td>${(i.flags||[]).map(f=>esc(f[1])).join("<br>")||"—"}</td><td style="color:${tone(a)}"><b>${esc(a)}</b><div class="s">${esc(why)}</div></td></tr>`}).join("");
+ w.document.write(`<!doctype html><meta charset="utf-8"><title>Item analysis · ${esc(sp)}${sec?" · "+esc(sec):""}</title><style>body{font:12px Arial,sans-serif;margin:22px;color:#111}h1{font-size:17px;margin:0}h2{font-size:14px;margin:16px 0 6px}.hd{display:flex;gap:12px;align-items:center;border-bottom:2px solid #7a1f2b;padding-bottom:8px;margin-bottom:10px}.hd img{height:54px}p{margin:4px 0}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px;vertical-align:top}th{background:#f0eae6;text-align:center}td.c{text-align:center;white-space:nowrap}.s{font-weight:400;color:#444;font-size:11px}.k{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0}.k div{border:1px solid #ccc;border-radius:6px;padding:6px 10px}.k b{display:block;font-size:16px}@media print{body{margin:10mm}tr{page-break-inside:avoid}}</style>
+ <div class="hd">${dmetHeadLogos().replace(/class="fh-[a-z]+"/g,"")}<div><h1>Item analysis for the paper setters</h1><p>Rawalpindi Institute of Cardiology · Department of Medical Education and Training</p></div></div>
+ <p><b>${esc(x.title)}</b> · ${esc(x.session)}${x.date?" · "+fd(x.date):""} · Paper: <b>${esc(sp)}</b>${sec?` · Section: <b>${esc(sec)}</b>`:""}</p>
+ <div class="k"><div><b>${R.n}</b>candidates</div><div><b>${D.items.length}</b>questions</div><div><b>${R.kr20==null?"—":R.kr20.toFixed(2)}</b>reliability of the whole paper (KR-20)</div>${Object.entries(cnt).map(([k,v])=>`<div><b style="color:${tone(k)}">${v}</b>${esc(k)}</div>`).join("")}</div>
+ <p>Please review the questions marked for a change and send the corrected versions to the DME&amp;T office. Candidates' names and marks are not in this report.</p>
+ <h2>Question by question</h2><table><thead><tr><th>Q</th><th>Key</th><th>Correct</th><th>Discrim.</th><th>r<sub>pb</sub></th>${D.L.map(l=>`<th>${l}</th>`).join("")}<th>To look at</th><th>Recommendation</th></tr></thead><tbody>${rows}</tbody></table>
+ <h2>How to read the figures</h2><table>${IA_GUIDE.map(([a,b])=>`<tr><td style="width:120px"><b>${a}</b></td><td>${b}</td></tr>`).join("")}<tr><td><b>Shading</b></td><td>The correct option is shaded green; options chosen by under 5% are grey.</td></tr></table>
+ <p class="s" style="margin-top:12px">Printed ${fd(iso(TODAY))} by the DME&amp;T office.</p><script>setTimeout(()=>print(),300)<\/script>`);w.document.close()}
+function sheetIaSetter(x,sp){const D=iaSetterData(x,sp,"");if(!D){toast("No results for this paper yet");return}
+ openSheet("Item analysis for the paper setters",`<p style="margin:0">A report to send to the question writers of <b>${esc(sp)}</b>: each question's figures and what to do with it (keep, rewrite, check the key, remove). Candidates' names and marks are left out.</p>
+  ${D.secs.length?`<label class="f">Which questions<select id="ias-sec"><option value="">Whole paper (${D.items.length} questions)</option>${D.secs.map(s=>`<option value="${esc(s)}">${esc(s)} only</option>`).join("")}</select></label>`:""}
+  <div class="actions" style="justify-content:flex-start"><button type="button" class="btn primary" data-act="ias-print" data-x="${esc(x.id)}" data-sp="${esc(sp)}">Print or save as PDF</button><button type="button" class="btn" data-act="ias-xl" data-x="${esc(x.id)}" data-sp="${esc(sp)}">Excel for the setters</button></div>
+  <p class="subt" style="margin:0">To send it on WhatsApp: save it as PDF (in the print window choose "Save as PDF"), then attach the file.</p>`)}
+document.addEventListener("click",e=>{const b=e.target.closest('[data-act="ias-open"],[data-act="ias-print"],[data-act="ias-xl"]');if(!b||!DB)return;e.preventDefault();
+ if(b.dataset.act==="ias-open"){const x=DB.exams.find(z=>z.id===route.id);if(x)sheetIaSetter(x,UI.iaSp);return}
+ const x=DB.exams.find(z=>z.id===b.dataset.x),sec=(document.getElementById("ias-sec")||{}).value||"";if(!x)return;
+ if(b.dataset.act==="ias-print")return iaSetterPrint(x,b.dataset.sp,sec);
+ doExport(`omrsetter:${x.id}:${encodeURIComponent(b.dataset.sp)}:${encodeURIComponent(sec)}`,b)});
+{const _p=iaPanel;iaPanel=function(x){const h=_p(x);if(!h||!/id="ia"/.test(h)||isViewer())return h;
+ return h.replace(/(<h3 style="margin:0">Item analysis<\/h3>)(<button class="btn small" data-export="omritem:[^"]*">)([^<]*)(<\/button>)/,`$1<div class="actions"><button class="btn small primary" data-act="ias-open">For paper setters</button>$2Full Excel (with candidates)$4</div>`)}}
+/* ---------- Training extension policy (p93; no SQL) ----------
+   RIC notification of 21 July 2026, "Policy on six-monthly internal assessment examinations for PGTs": from the
+   June 2026 internal assessment, failing consecutive exams makes a PGT liable to: 2 → three months' extension,
+   3 → six months' extension, 4 → termination of training. A pass in any later exam resets the count.
+   - Counted: internal exams (not practice) from the month in the settings (default 2026-06), except exams the office
+     leaves out. Each PGT's result is their specialty paper only (exPass on x.marks; x.res overrides).
+   - Absent: the office decides for each PGT and exam: "Count as failed" or "Do not count" (neither adds a failure
+     nor resets the count). Until decided the absence is listed under "Absences to decide" and not counted.
+   - Not a candidate (excluded, on leave, on rotation…) or results awaited: not counted.
+   - Page #expol (menu after Examinations; permission as Examinations): PGTs by level (termination, six months,
+     three months, one failure: at risk), filters, each PGT's results in order, what the next failure would mean,
+     earlier extensions, the office's decision recorded (DB.settings.expol.act), WhatsApp reminder, Excel.
+   Settings in DB.settings.expol {from, skip:[exam ids], abs:{"exam|pgt":"fail"|"skip"}, act:{pid:[{lvl,on,note,by,at}]}}. */
+const EXP_LV=[[4,"Termination of training","p-bad"],[3,"Six months' extension","p-bad"],[2,"Three months' extension","p-pause"],[1,"At risk","p-pend"]];
+const expLv=n=>EXP_LV.find(l=>n>=l[0])||null;
+const expNext=n=>n>=4?"":n===3?"Termination of training":n===2?"Six months' extension":n===1?"Three months' extension":"";
+const expCfg=()=>({from:"2026-06",skip:[],abs:{},act:{},...((DB.settings||{}).expol||{})});
+function expPut(patch){DB.settings.expol={...expCfg(),...patch}}
+const expExams=()=>{const C=expCfg();return DB.exams.filter(x=>!x.practice&&(x.month||"")>=C.from&&!C.skip.includes(x.id)).sort((a,b)=>((a.month||"")+(a.date||""))<((b.month||"")+(b.date||""))?-1:1)};
+const expShort=x=>x.session||mLabel(x.month);
+function expAll(){const X=expExams(),C=expCfg(),S=new Map(X.map(x=>[x.id,new Set(exCands(x).map(p=>p.id))])),out=[];
+ verified().forEach(p=>{const rows=[],pend=[],peaks=[];let s=0,last=null;
+  X.forEach(x=>{if(!S.get(x.id).has(p.id))return;const ab=!!(x.absent||{})[p.id],m=(x.marks||{})[p.id];let r=null;
+   if(ab){const d=C.abs[x.id+"|"+p.id];r=d==="fail"?"failabs":d==="skip"?"skip":"decide";if(r==="decide")pend.push(x)}
+   else if(m!=null&&m!==""){r=exPass(x,p,+m)?"pass":"fail"}
+   if(!r)return;rows.push({x,r,m:ab?null:+m});
+   if(r==="fail"||r==="failabs"){s++;last=x}else if(r==="pass"){if(s>=2)peaks.push({n:s,x:last});s=0}});
+  if(!rows.length)return;out.push({p,rows,s,pend,peaks,last,c:CUR.get(p.id)||cur(p)})});
+ return out}
+UI.expF=UI.expF||"flag";UI.expSp=UI.expSp||"";
+function expTag(o){const l=expLv(o.s);return l?`<span class="pill ${l[2]}">${l[1]}</span>`:o.pend.length?`<span class="pill p-pause">Absence to decide</span>`:o.peaks.length?`<span class="pill p-done">Extension earlier</span>`:`<span class="pill p-ric">Clear</span>`}
+const expSeq=o=>o.rows.map(r=>{const t={pass:["Pass","p-ric"],fail:["Fail","p-bad"],failabs:["Absent: counted as failed","p-bad"],skip:["Absent: not counted","p-done"],decide:["Absent: decide","p-pause"]}[r.r];
+ return`<span class="pill ${t[1]}" title="${esc(r.x.title)}${r.m!=null?" · "+r.m+"%":""}">${esc(expShort(r.x))}: ${t[0]}${r.m!=null?` ${Math.round(r.m)}%`:""}</span>`}).join(" ");
+function expRec(pid){return(expCfg().act[pid]||[])}
+function vExpol(){const C=expCfg(),A=expAll(),can=!isViewer(),X=expExams();
+ const active=A.filter(o=>o.c.active!==false&&!o.c.departed);
+ const cnt=k=>active.filter(o=>k==="dec"?o.pend.length:k==="past"?o.peaks.length:(expLv(o.s)||[0])[0]===k).length;
+ const F=UI.expF,sp=UI.expSp;
+ const show=active.filter(o=>(!sp||o.p.spec===sp)&&(F==="all"?true:F==="flag"?o.s>0||o.pend.length:F==="dec"?o.pend.length:F==="past"?o.peaks.length:(expLv(o.s)||[0])[0]===+F))
+  .sort((a,b)=>b.s-a.s||b.pend.length-a.pend.length||specIdx(a.p.spec)-specIdx(b.p.spec)||a.p.name.localeCompare(b.p.name));
+ const chips=[["flag","Needs attention"],["4","Termination"],["3","Six months"],["2","Three months"],["1","At risk"],["dec","Absences to decide"],["past","Extension earlier"],["all","All PGTs"]];
+ const dec=active.flatMap(o=>o.pend.map(x=>({o,x})));
+ return`<div class="head"><div><h2>Training extension policy</h2><p>RIC policy on six-monthly internal assessment examinations (notification of 21 July 2026), from the ${esc(mLabel(C.from))} exam. Failing consecutive exams: 2 → three months' extension, 3 → six months' extension, 4 → termination of training. A pass resets the count. Specialty paper only.</p></div>
+  <div class="actions">${xbtn("expol")}${can&&active.some(o=>o.s>0)?`<button class="btn" data-act="exp-wa">WhatsApp the PGTs at risk</button>`:""}</div></div>
+ ${X.length?"":`<div class="flag info">No internal exam from ${esc(mLabel(C.from))} on record yet.</div>`}
+ <div class="kpis small4"><div class="kpi"><span class="n ${cnt(4)?"d-red":""}">${cnt(4)}</span><span class="l">Termination</span><span class="sub">4 or more in a row</span></div><div class="kpi"><span class="n">${cnt(3)}</span><span class="l">Six months' extension</span><span class="sub">3 in a row</span></div><div class="kpi"><span class="n">${cnt(2)}</span><span class="l">Three months' extension</span><span class="sub">2 in a row</span></div><div class="kpi"><span class="n">${cnt(1)}</span><span class="l">At risk</span><span class="sub">failed the last one</span></div></div>
+ ${dec.length?`<div class="panel" id="exp-dec" style="display:grid;gap:8px"><h3 style="margin:0">Absences to decide · ${dec.length}</h3><p class="subt" style="margin:0">Decide for each absence whether it counts as a failure under the policy. "Do not count" neither adds a failure nor resets the count.</p>
+  <div class="tblwrap"><table><thead><tr><th>PGT</th><th>Exam</th><th>Failures in a row before it</th>${can?"<th></th>":""}</tr></thead><tbody>${dec.map(({o,x})=>{const before=(()=>{let s=0;for(const r of o.rows){if(r.x===x)break;if(r.r==="fail"||r.r==="failabs")s++;else if(r.r==="pass")s=0}return s})();
+   return`<tr><td><a href="#pgt-${o.p.id}">Dr. ${esc(o.p.name)}</a><div class="subt">${esc(o.p.spec)}</div></td><td>${esc(x.title)} · ${esc(expShort(x))}</td><td>${before}${before?` <span class="subt">(counting it: ${esc(expLv(before+1)[1].toLowerCase())})</span>`:""}</td>
+   ${can?`<td class="actions"><button class="btn small danger" data-act="exp-abs" data-k="${esc(x.id+"|"+o.p.id)}" data-v="fail">Count as failed</button><button class="btn small" data-act="exp-abs" data-k="${esc(x.id+"|"+o.p.id)}" data-v="skip">Do not count</button></td>`:""}</tr>`}).join("")}</tbody></table></div></div>`:""}
+ <div class="panel" style="display:grid;gap:10px"><div class="toolbar" style="flex-wrap:wrap;gap:8px"><div class="chips">${chips.map(([k,l])=>`<button class="chip" data-expf="${k}" aria-pressed="${F===k}">${l}${k==="all"||k==="flag"?"":`<span class="c">${cnt(isNaN(+k)?k:+k)}</span>`}</button>`).join("")}</div>
+  <select id="exp-sp" aria-label="Specialty"><option value="">All specialties</option>${specNames(1).map(s=>`<option ${sp===s?"selected":""}>${esc(s)}</option>`).join("")}</select></div>
+ <div class="tblwrap"><table id="exp-tbl"><thead><tr><th>PGT</th><th>Internal exams from ${esc(mLabel(C.from))}</th><th class="num">Failed in a row</th><th>Now</th><th>If the next one is failed</th><th>Decision recorded</th></tr></thead><tbody>
+ ${show.map(o=>{const R=expRec(o.p.id),l=expLv(o.s);return`<tr data-exp="${o.p.id}"><td><a href="#pgt-${o.p.id}">Dr. ${esc(o.p.name)}</a><div class="subt">${esc(o.p.spec)}${o.p.program?" · "+esc(o.p.program):""}</div></td>
+  <td class="wrapcell" style="line-height:1.9">${expSeq(o)}</td><td class="num"><b class="${o.s>=2?"d-red":o.s?"d-amber":""}">${o.s}</b></td><td>${expTag(o)}${o.peaks.length?`<div class="subt">Earlier: ${o.peaks.map(k=>esc(expLv(k.n)[1].toLowerCase())+" after "+esc(expShort(k.x))).join("; ")}</div>`:""}</td>
+  <td>${o.s?esc(expNext(o.s)||"—"):"—"}</td>
+  <td>${R.map(r=>`<div class="subt"><b>${esc(r.lvl)}</b> · ${fd(r.on)}${r.note?` · ${esc(r.note)}`:""}</div>`).join("")}${can&&(l&&l[0]>=2||o.peaks.length)?`<button class="btn small" data-act="exp-rec" data-id="${o.p.id}">Record decision</button>`:R.length?"":"—"}</td></tr>`}).join("")||`<tr><td colspan="6" class="empty">Nobody here.</td></tr>`}</tbody></table></div>
+ <p class="subt" style="margin:0">"Fail" is below the pass mark in the PGT's own specialty paper. Results awaited, and exams a PGT was not a candidate for (on leave, on rotation, excluded), are not counted. Recording a decision does not change the training dates: change them in the PGT's record.</p></div>
+ ${can?`<details class="panel" id="exp-set" ${UI.expSet?"open":""} style="display:grid;gap:10px"><summary style="cursor:pointer;font-weight:700">Policy settings</summary>
+  <label class="f" style="max-width:260px">Count exams from<input type="month" id="exp-from" value="${esc(C.from)}"></label>
+  <div><div class="subt" style="margin-bottom:6px">Internal exams counted (untick an exam to leave it out, e.g. a special or supplementary exam)</div>${DB.exams.filter(x=>!x.practice&&(x.month||"")>=C.from).sort((a,b)=>a.month<b.month?-1:1).map(x=>`<label class="check2"><input type="checkbox" data-expx="${x.id}" ${C.skip.includes(x.id)?"":"checked"}> ${esc(x.title)} · ${esc(expShort(x))}</label>`).join("")||`<span class="subt">None yet.</span>`}</div></details>`:""}`}
+function sheetExpRec(p){const o=expAll().find(z=>z.p.id===p.id);if(!o)return;const l=expLv(o.s);
+ openSheet(`Decision · Dr. ${p.name}`,`<p style="margin:0">${o.s} failed in a row${l?`: liable to <b>${esc(l[1].toLowerCase())}</b>`:""}.</p>
+  <label class="f">Decision<select name="lvl">${["Three months' extension","Six months' extension","Termination of training","Warning given","No action (decided by the competent authority)"].map(v=>`<option ${l&&l[1]===v?"selected":""}>${esc(v)}</option>`).join("")}</select></label>
+  <label class="f">Date<input type="date" name="on" value="${iso(TODAY)}"></label><label class="f">Note <span class="h">e.g. office order number</span><input name="note" maxlength="200"></label>`,()=>{
+  const C=expCfg(),act={...C.act};act[p.id]=[...(act[p.id]||[]),{lvl:fv("lvl"),on:fv("on")||iso(TODAY),note:fv("note"),by:ME,at:new Date().toISOString()}];expPut({act});log(`Extension policy: ${fv("lvl")} recorded for Dr. ${p.name}`,"pgt-"+p.id);toast("Recorded")})}
+const expWaText=`Dear {name},\nThis is a reminder from the DME&T office. Under the RIC policy on six-monthly internal assessment examinations (notification of 21 July 2026), failing consecutive internal assessments leads to an extension in training: 2 in a row, three months; 3 in a row, six months; 4 in a row, termination of training. A pass resets the count.\nYou have not passed your last {failed} internal assessment(s). Please prepare well for the next one, and speak to your supervisor or the DME&T office if you need support.\nDME&T office, RIC`;
+document.addEventListener("click",e=>{const b=e.target.closest("[data-expf],[data-act^='exp-']");if(!b||!DB)return;
+ if(b.dataset.expf){UI.expF=b.dataset.expf;return render()}
+ const a=b.dataset.act;if(isViewer())return;e.preventDefault();
+ if(a==="exp-abs"){const C=expCfg(),abs={...C.abs,[b.dataset.k]:b.dataset.v};expPut({abs});const[xid,pid]=b.dataset.k.split("|"),p=DB.pgts.find(z=>z.id===pid),x=DB.exams.find(z=>z.id===xid);
+  log(`Extension policy: absence of Dr. ${p?p.name:pid} in ${x?x.session:xid} ${b.dataset.v==="fail"?"counted as failed":"not counted"}`,"pgt-"+pid);toast("Saved");return render()}
+ if(a==="exp-rec"){const p=DB.pgts.find(z=>z.id===b.dataset.id);if(p)sheetExpRec(p);return}
+ if(a==="exp-wa"){const L=expAll().filter(o=>o.s>0&&o.c.active!==false&&!o.c.departed&&(!UI.expSp||o.p.spec===UI.expSp));
+  UI.msg.text=expWaText;msgSet(L.map(o=>{const r=recPgt(o.p);r.vars={...r.vars,failed:String(o.s)};return r}),"expol");toast(`${L.length} added to the WhatsApp message`)}});
+document.addEventListener("change",e=>{const t=e.target;if(!DB||isViewer()&&t.id!=="exp-sp")return;if(t.closest&&t.closest("#exp-set"))UI.expSet=true;
+ if(t.id==="exp-sp"){UI.expSp=t.value;return render()}
+ if(t.id==="exp-from"&&/^\d{4}-\d{2}$/.test(t.value)){expPut({from:t.value});log(`Extension policy: exams counted from ${t.value}`);return render()}
+ if(t.dataset&&t.dataset.expx){const C=expCfg(),s=new Set(C.skip);t.checked?s.delete(t.dataset.expx):s.add(t.dataset.expx);expPut({skip:[...s]});log("Extension policy: exams counted changed");return render()}});
+EXPORTS.expol=()=>{const A=expAll().filter(o=>o.c.active!==false&&!o.c.departed);
+ return{file:`Extension policy ${iso(TODAY)}`,sheets:[sheetFrom("PGTs",A.sort((a,b)=>b.s-a.s).map(o=>({"PGT ID":o.p.code||"","Name":"Dr. "+o.p.name,"Specialty":o.p.spec,"Programme":o.p.program||"","Results":o.rows.map(r=>`${expShort(r.x)}: ${{pass:"Pass",fail:"Fail",failabs:"Absent (failed)",skip:"Absent (not counted)",decide:"Absent (decide)"}[r.r]}${r.m!=null?" "+Math.round(r.m)+"%":""}`).join("; "),"Failed in a row":o.s,"Now":(expLv(o.s)||[0,o.pend.length?"Absence to decide":"Clear"])[1],"If the next one is failed":expNext(o.s),"Earlier":o.peaks.map(k=>expLv(k.n)[1]+" after "+expShort(k.x)).join("; "),"Decisions recorded":expRec(o.p.id).map(r=>`${r.lvl} (${r.on}${r.note?", "+r.note:""})`).join("; ")})))]}};
+{const i=NAVG.findIndex(n=>n[1]==="exams");if(i>=0&&!NAVG.some(n=>n[1]==="expol"))NAVG.splice(i+1,0,["Teaching and assessment","expol","Extension policy"])}
+/* the Examinations page: a line on the policy; the PGT profile: a flag when the PGT is at risk or beyond */
+{const _v=vExams;vExams=function(){const h=_v();let A=[];try{A=expAll().filter(o=>o.c.active!==false&&!o.c.departed)}catch(e){return h}const n=k=>A.filter(o=>o.s>=k).length,d=A.reduce((s,o)=>s+o.pend.length,0);
+ const line=`<div class="flag ${n(2)?"":"info"}" id="exp-line" style="margin:0 0 12px">Training extension policy: <b>${n(2)}</b> PGT${n(2)===1?"":"s"} liable to an extension or termination, <b>${A.filter(o=>o.s===1).length}</b> at risk${d?`, <b>${d}</b> absence${d===1?"":"s"} to decide`:""}. <a href="#expol">Open the policy list</a></div>`;
+ const i=h.indexOf('<div class="kpis">');return i<0?line+h:h.slice(0,i)+line+h.slice(i)}}
+{const _p=vPgt;vPgt=function(){const h=_p.apply(this,arguments),p=DB.pgts.find(x=>x.id===route.id);if(!p||h.includes('id="pgt-expol"'))return h;let o=null;try{o=expAll().find(z=>z.p.id===p.id)}catch(e){}
+ if(!o||!(o.s>0||o.pend.length))return h;const l=expLv(o.s);const f=`<div class="flag" id="pgt-expol">Training extension policy: ${o.s} internal assessment${o.s===1?"":"s"} failed in a row${l?` · <b>${esc(l[1])}</b>`:""}${o.s&&expNext(o.s)?`. Failing the next one: ${esc(expNext(o.s).toLowerCase())}`:""}${o.pend.length?`. ${o.pend.length} absence${o.pend.length===1?"":"s"} to decide`:""}. <a href="#expol">Extension policy</a></div>`;
+ const i=h.indexOf('<div class="cols');return i<0?h+f:h.slice(0,i)+f+h.slice(i)}}
 
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{
