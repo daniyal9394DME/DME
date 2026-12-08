@@ -45,6 +45,7 @@ class _C:
     def enable_device(s): s.m["enabled"] = s.m.get("enabled", 0) + 1; json.dump(s.m, open(F, "w"))
     def set_user(s, uid=None, name="", privilege=0, password="", group_id="", user_id="", card=0):
         if uid is None: raise Exception("uid must be given")
+        if user_id in s.m.get("refuse", []): raise Exception("Can't set user")
         for r in s.m["users"]:
             if (r[2] if len(r) > 2 else None) == uid or r[0] == user_id:
                 if r[0] != user_id: raise Exception("would overwrite another user")
@@ -130,7 +131,21 @@ class ZK:
  expect(/names corrected/.test(r.stdout),'the bridge window says so');
  sql(`update dme_records set data=jsonb_set(coalesce(data,'{}'::jsonb),'{bio}',coalesce(data->'bio','{}'::jsonb)||'{"tags":{"General Cardiology":"CARD"}}'::jsonb) where coll='meta' and id='settings'`);
  if(sql("select count(*) from dme_records where coll='meta' and id='settings'")==='1'){r=await run('--once');M=JSON.parse(fs.readFileSync(mach));expect(M.users.find(u=>u[0]==='11')[1]==='Zara Newname CARD','a tag changed in the app reaches the machine')}
- const st2=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_status()'));expect(st2.keys.some(x=>x.label==='Test PC 2'&&x.info&&x.info.version==='1.1'&&x.info.pending===0),'status: bridge 1.1, names up to date');
+ const st2=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_status()'));expect(st2.keys.some(x=>x.label==='Test PC 2'&&x.info&&x.info.version==='1.2'&&x.info.pending===0&&!x.info.nameerr),'status: bridge 1.2, names up to date');
+ // the machine refuses one number: the others are still written, punches still sent, the app is told (bridge 1.2)
+ pg('PBX4','Third Person','Cardiac Surgery','14');pg('PBX5','Fourth Person','Cardiac Surgery','15');
+ M=JSON.parse(fs.readFileSync(mach));M.refuse=['14'];M.punches.push(['11',d(0)+' 08:00:00']);fs.writeFileSync(mach,JSON.stringify(M));
+ const before=+sql("select count(*) from dme_bio_punch where sn='TEST-K50-002'");
+ r=await run('--once');M=JSON.parse(fs.readFileSync(mach));
+ expect(M.users.some(u=>u[0]==='15'&&u[1]==='Fourth Person CS')&&!M.users.some(u=>u[0]==='14'),'one number refused by the machine: the next one is still added');
+ expect(+sql("select count(*) from dme_bio_punch where sn='TEST-K50-002'")>before&&/machine refused number 14/.test(r.stdout),'punches still sent; the bridge window names the refused number');
+ let st3=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_status()')).keys.find(x=>x.label==='Test PC 2').info;
+ expect(st3.pending===1&&st3.refused.length===1&&st3.refused[0][0]==='14',"the app is told: 1 waiting, number 14 refused");
+ expect(sql("select count(*) from dme_bio_user where sn='TEST-K50-002' and uid='15'")==='1','the machine\'s list is sent to the app straight after names are written');
+ M.refuse=[];fs.writeFileSync(mach,JSON.stringify(M));r=await run('--once');M=JSON.parse(fs.readFileSync(mach));
+ st3=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_status()')).keys.find(x=>x.label==='Test PC 2').info;
+ expect(M.users.some(u=>u[0]==='14')&&st3.pending===0&&!st3.refused.length,'next round: added, nothing waiting');
+ sql("delete from dme_records where coll='pgts' and id in ('PBX4','PBX5')");
  // ---- start over
  const pad=n=>String(n).padStart(2,'0'),loc=x=>`${x.getFullYear()}-${pad(x.getMonth()+1)}-${pad(x.getDate())} ${pad(x.getHours())}:${pad(x.getMinutes())}:${pad(x.getSeconds())}`;
  expect(JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_reset()')).error==='not_admin','only an Admin can start over');
