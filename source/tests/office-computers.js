@@ -24,12 +24,14 @@ if(PG){const sql=q=>execFileSync('psql',[PG,'-q','-t','-A','-v','ON_ERROR_STOP=1
  sql(`select dme_bio_cmd_next('${k1.key}','1.4')`);
  const k2=J(A+`select dme_bio_key_again(${k1.id})`);
  expect(k2.ok&&/^[0-9a-f]{64}$/.test(k2.key)&&k2.key!==k1.key&&k2.conf&&k2.conf.ip==='10.0.0.9','settings file again: a new key with the same settings');
- const k3=J(A+`select dme_bio_key_again(${k1.id})`);
- expect(sql(`select count(*) from dme_bio_key where replaces=${k1.id}`)==='1'&&sql(`select count(*) from dme_bio_key where id=${k2.id}`)==='0','made twice before use: only the latest new file counts');
+ const k3=J(A+`select dme_bio_key_again(${k1.id})`),k4=J(A+`select dme_bio_key_again(${k2.id})`);
+ expect(sql(`select count(*) from dme_bio_key where replaces=${k1.id}`)==='3','made three times before use (once from a file not used yet): all three wait for the same computer');
+ expect(sql(`select count(*) from dme_bio_key where id in (${k2.id},${k3.id},${k4.id}) and not revoked`)==='3','every file made works until one is used');
  expect(!J(`select dme_bio_cmd_next('${k1.key}','1.4')`).error,'the old file keeps working until the new one is used');
  expect(sql(`select revoked from dme_bio_key where id=${k1.id}`)==='f','old computer still on');
  expect(!J(`select dme_bio_cmd_next('${k3.key}','1.4')`).error,'the new file works');
  expect(sql(`select revoked from dme_bio_key where id=${k1.id}`)==='t','once the new file is used, the old one is switched off by itself');
+ expect(sql(`select count(*) from dme_bio_key where id in (${k2.id},${k4.id})`)==='0','the other files not used are removed');
  expect(J(`select dme_bio_cmd_next('${k1.key}','1.4')`).error,'the old file no longer works');
  expect(J(A+`select dme_bio_key_del(${k3.id})`).error==='switch_off_first','a working computer must be switched off before it is deleted');
  expect(J(A+`select dme_bio_key_del(${k1.id})`).ok&&sql(`select count(*) from dme_bio_key where id=${k1.id}`)==='0'&&sql(`select replaces is null from dme_bio_key where id=${k3.id}`)==='t','a switched-off computer is deleted');

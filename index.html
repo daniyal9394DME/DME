@@ -804,6 +804,8 @@ details.uf-fold[open]>summary{margin-bottom:8px}
 .rg-l{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;white-space:nowrap}
 .rg-q{display:inline-flex;flex-wrap:wrap;gap:6px}
 #bd-depts select{max-width:100%}
+/* table rows: a cell of buttons stays a table cell, so every row lines up (p98) */
+table td.actions{display:table-cell;white-space:nowrap;vertical-align:middle}table td.actions>.btn{margin:2px 6px 2px 0;vertical-align:middle}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:sl .18s ease-out}@keyframes sl{from{transform:translateX(24px)}to{transform:none}}}
 </style>
 
@@ -7618,7 +7620,7 @@ setInterval(dayCheck,60000);document.addEventListener("visibilitychange",()=>{if
 {const _c=closeSheet;closeSheet=function(){_c();if(UI.dayStale){UI.dayStale=0;setTimeout(render,0)}}}
 
 /* 3 · new version available */
-const APP_BUILD="32386f92f493";
+const APP_BUILD="7fbe7d00104c";
 let VER={seen:0,shown:0};
 function verCheck(force){if(typeof LIVE==="undefined"||!LIVE||APP_BUILD.indexOf("_")===0||VER.shown)return;const t=Date.now();if(!force&&t-VER.seen<10*60000)return;VER.seen=t;
  fetch("index.html?vc="+t,{cache:"no-store"}).then(r=>r.ok?r.text():"").then(h=>{const m=h.match(/const APP_BUILD="([0-9a-f]{8,})"/);if(m&&m[1]!==APP_BUILD)verNew()}).catch(()=>{})}
@@ -9735,35 +9737,35 @@ bioProfileHtml=function(p){const can=!isViewer(),m=iso(TODAY).slice(0,7),pm=iso(
    return`<tr><td>${mn(k)}${k===m?" so far":""}</td><td class="num"><b class="${pc!=null&&pc<75?"d-red":""}">${pc!=null?pc+"%":"—"}</b></td><td class="num">${o.pres} of ${o.exp}</td><td class="num">${o.late}</td><td class="num">${o.abs}</td><td class="num">${o.exc}</td></tr>`};
   const S=bioSeen();s=`${S&&!S.has(String(p.bioNo))?`<div class="flag info" style="margin:6px 0 0">No punch yet: fingerprints may not be enrolled on the machine.</div>`:""}<div class="tblwrap" style="margin-top:6px"><table><thead><tr><th>Month</th><th class="num">Attendance</th><th class="num">Present</th><th class="num">Late</th><th class="num">Absent</th><th class="num">Excused</th></tr></thead><tbody>${row(m)}${row(pm)}</tbody></table></div>`}
  const w=bioWhereNow(p);
- return`<div class="panel" id="pgt-bio"><h3>Fingerprint attendance</h3><p style="margin:0">Machine number: <b>${p.bioNo?esc(p.bioNo):"not given"}</b>${p.bioNo?` · on the machine: <span class="code">${esc(bioMachineName(p))}</span>`:""}${can?` <button class="btn link" data-act="bio-one" data-id="${p.id}">${p.bioNo?"Change":"Give a number"}</button>`:""}</p>
+ return`<div class="panel" id="pgt-bio"><h3>Fingerprint attendance</h3><p style="margin:0">Machine number: <b>${p.bioNo?esc(p.bioNo):"not given"}</b>${p.bioNo?` · on the machine: <span class="code">${esc(bioMachineName(p))}</span>`:""}${p.bioNo&&BFP.ok?` · fingerprint: <span id="pgt-bfp">${bfpOf(p.bioNo)>0?`<b>yes</b> (${bfpOf(p.bioNo)} finger${bfpOf(p.bioNo)===1?"":"s"})`:'<b class="d-red">not yet</b>'}</span>`:""}${can?` <button class="btn link" data-act="bio-one" data-id="${p.id}">${p.bioNo?"Change":"Give a number"}</button>`:""}</p>
   ${w!=="At RIC"?`<p class="subt" style="margin:4px 0 0">${esc(w)}: not counted as absent.</p>`:""}${s||(p.bioNo?`<p class="subt" style="margin:6px 0 0">Loading…</p>`:"")}<p style="margin:6px 0 0"><a href="#bio" data-bio-who="${esc(p.name)}">Open PGT attendance</a></p></div>`};
 
 /* ---------- enrolment list: filters, print, Excel ---------- */
-UI.bioL=UI.bioL||{where:"all",spec:"",prog:"",staff:true,newOnly:false};
+UI.bioL=UI.bioL||{where:"all",spec:"",prog:"",staff:true,newOnly:false,noFp:false};
 function bioListRows(){const F=UI.bioL,S=bioSeen()||new Set(),out=[];
  bioPgts().filter(p=>p.bioNo).forEach(p=>{const w=bioWhereNow(p);if(F.where==="ric"&&w!=="At RIC")return;if(F.where==="rot"&&!w.startsWith("On rotation"))return;if(F.where.startsWith("site:")&&w!==F.where.slice(5))return;if(F.where==="leave"&&w!=="On leave")return;
-  if(F.spec&&p.spec!==F.spec)return;if(F.prog&&p.program!==F.prog)return;const enr=S.has(String(p.bioNo));if(F.newOnly&&enr)return;
-  out.push({no:String(p.bioNo),name:"Dr. "+p.name,spec:p.spec,prog:p.program||"",where:w,mach:bioMachineName(p),enr})});
- if(F.staff&&F.where==="all"&&!F.spec&&!F.prog)bioPeople().forEach(x=>{const enr=S.has(String(x.no));if(F.newOnly&&enr)return;out.push({no:String(x.no),name:x.name,spec:x.role||"Staff",prog:"",where:"",mach:bioPersonName(x),enr})});
+  if(F.spec&&p.spec!==F.spec)return;if(F.prog&&p.program!==F.prog)return;const enr=S.has(String(p.bioNo)),fp=bfpOf(p.bioNo);if(F.newOnly&&enr)return;if(F.noFp&&BFP.ok&&fp>0)return;
+  out.push({no:String(p.bioNo),name:"Dr. "+p.name,spec:p.spec,prog:p.program||"",where:w,mach:bioMachineName(p),enr,fp})});
+ if(F.staff&&F.where==="all"&&!F.spec&&!F.prog)bioPeople().forEach(x=>{const enr=S.has(String(x.no)),fp=bfpOf(x.no);if(F.newOnly&&enr)return;if(F.noFp&&BFP.ok&&fp>0)return;out.push({no:String(x.no),name:x.name,spec:x.role||"Staff",prog:"",where:"",mach:bioPersonName(x),enr,fp})});
  return out.sort((a,b)=>+a.no-+b.no)}
-function bioListTable(){const R=bioListRows();return`<p class="subt" style="margin:0"><b>${R.length}</b> on this list.</p><div class="tblwrap"><table><thead><tr><th>No.</th><th>Name</th><th>Specialty</th><th>Now</th><th>Punched yet</th></tr></thead><tbody>${R.map(r=>`<tr><td class="code">${esc(r.no)}</td><td>${esc(r.name)}<div class="subt code">${esc(r.mach)}</div></td><td>${esc(r.spec)}${r.prog?`<div class="subt">${esc(r.prog)}</div>`:""}</td><td>${esc(r.where)}</td><td>${r.enr?"Yes":"<b>Not yet</b>"}</td></tr>`).join("")||`<tr><td colspan="5" class="subt">Nobody.</td></tr>`}</tbody></table></div>`}
+function bioListTable(){const R=bioListRows();return`<p class="subt" style="margin:0"><b>${R.length}</b> on this list.</p><div class="tblwrap"><table><thead><tr><th>No.</th><th>Name</th><th>Specialty</th><th>Now</th>${BFP.ok?"<th>Fingerprint</th>":""}<th>Punched yet</th></tr></thead><tbody>${R.map(r=>`<tr><td class="code">${esc(r.no)}</td><td>${esc(r.name)}<div class="subt code">${esc(r.mach)}</div></td><td>${esc(r.spec)}${r.prog?`<div class="subt">${esc(r.prog)}</div>`:""}</td><td>${esc(r.where)}</td>${BFP.ok?`<td>${bfpPill(r.no,true)}</td>`:""}<td>${r.enr?"Yes":"<b>Not yet</b>"}</td></tr>`).join("")||`<tr><td colspan="6" class="subt">Nobody.</td></tr>`}</tbody></table></div>`}
 function sheetBioList(pre){if(pre==="new")UI.bioL={...UI.bioL,newOnly:true};const F=UI.bioL,sites=[...new Set(bioPgts().map(bioWhereNow).filter(w=>w.startsWith("On rotation")))].sort();
  openSheet("Enrolment list",`<div class="grid2"><label class="f">Where now<select data-biol="where">${opt([["all","Everyone"],["ric","At RIC"],["rot","On rotation (any hospital)"],...sites.map(s=>["site:"+s,s]),["leave","On leave"]],F.where)}</select></label>
  <label class="f">Specialty<select data-biol="spec">${opt([["","All specialties"],...specNames(1).map(s=>[s,s])],F.spec)}</select></label></div>
  <div class="grid2"><label class="f">Programme<select data-biol="prog">${opt([["","All programmes"],["FCPS","FCPS"],["UHS (MD)","MD"],["UHS (MS)","MS"]],F.prog)}</select></label>
- <div class="f" style="align-content:end"><label class="check2"><input type="checkbox" data-biol="newOnly" ${F.newOnly?"checked":""}> Only those with no punch yet (to enrol)</label><label class="check2"><input type="checkbox" data-biol="staff" ${F.staff?"checked":""}> Include staff and others</label></div></div>
+ <div class="f" style="align-content:end"><label class="check2"><input type="checkbox" data-biol="newOnly" ${F.newOnly?"checked":""}> Only those with no punch yet (to enrol)</label><label class="check2" id="biol-nofp" ${BFP.ok?"":"hidden"}><input type="checkbox" data-biol="noFp" ${F.noFp?"checked":""}> Only those with no fingerprint yet</label><label class="check2"><input type="checkbox" data-biol="staff" ${F.staff?"checked":""}> Include staff and others</label></div></div>
  <div class="actions" style="justify-content:flex-start"><button type="button" class="btn small primary" data-act="biol-print">Print</button><button type="button" class="btn small" data-act="biol-xl">Download Excel</button></div>
  <div id="biol-tbl">${bioListTable()}</div>`,()=>true,"Done")}
 document.addEventListener("change",e=>{const t=e.target;if(!t.dataset||t.dataset.biol==null)return;UI.bioL={...UI.bioL,[t.dataset.biol]:t.type==="checkbox"?t.checked:t.value};const b=document.getElementById("biol-tbl");if(b)b.innerHTML=bioListTable()});
-const bioListTitle=()=>{const F=UI.bioL,bits=[F.where==="all"?"":F.where==="ric"?"At RIC":F.where==="rot"?"On rotation":F.where==="leave"?"On leave":F.where.slice(5),F.spec,F.prog.replace("UHS (","").replace(")",""),F.newOnly?"Not punched yet":""].filter(Boolean);return bits.length?bits.join(" · "):"Everyone"};
+const bioListTitle=()=>{const F=UI.bioL,bits=[F.where==="all"?"":F.where==="ric"?"At RIC":F.where==="rot"?"On rotation":F.where==="leave"?"On leave":F.where.slice(5),F.spec,F.prog.replace("UHS (","").replace(")",""),F.newOnly?"Not punched yet":"",F.noFp&&BFP.ok?"No fingerprint yet":""].filter(Boolean);return bits.length?bits.join(" · "):"Everyone"};
 document.addEventListener("click",async e=>{const b=e.target.closest('[data-act="bio-list"],[data-act="biol-print"],[data-act="biol-xl"]');if(!b||!DB)return;const a=b.dataset.act;
  if(a==="bio-list"){e.stopImmediatePropagation();return sheetBioList(b.dataset.f)}
  const R=bioListRows(),title=bioListTitle();
  if(a==="biol-print"){const w=window.open("","_blank");if(!w){toast("Allow pop-ups to print");return}
   w.document.write(`<!doctype html><meta charset="utf-8"><title>Fingerprint enrolment list</title><style>body{font:13px Arial,sans-serif;margin:24px}h1{font-size:18px;margin:0}p{margin:4px 0 14px;color:#444}table{border-collapse:collapse;width:100%}th,td{border:1px solid #333;padding:5px 7px;text-align:left}th{background:#eee}td.n{text-align:center;font-weight:700;width:60px}td.t{width:90px}</style>
    <h1>Rawalpindi Institute of Cardiology · DME&amp;T · Fingerprint enrolment list</h1><p>${esc(title)} · ${R.length} people · printed ${fd(iso(TODAY))}. Enrol each person under this User ID, two fingers each.</p>
-   <table><tr><th>User ID</th><th>Name</th><th>Name on the machine</th><th>Specialty</th><th>Now</th><th>Enrolled (tick)</th></tr>${R.map(r=>`<tr><td class="n">${esc(r.no)}</td><td>${esc(r.name)}</td><td>${esc(r.mach)}</td><td>${esc(r.spec)}${r.prog?" · "+esc(r.prog):""}</td><td>${esc(r.where)}</td><td class="t">${r.enr?"punched":""}</td></tr>`).join("")}</table><script>print()<\/script>`);w.document.close();return}
- if(a==="biol-xl"){if(!window.XLSX){toast("The Excel library did not load. Reload the page.");return}const ws=XLSX.utils.json_to_sheet(R.map(r=>({"User ID":+r.no,"Name":r.name,"Name on the machine":r.mach,"Specialty":r.spec,"Programme":r.prog,"Now":r.where,"Punched yet":r.enr?"Yes":"Not yet"})));ws["!cols"]=[8,30,24,24,10,30,12].map(w=>({wch:w}));
+   <table><tr><th>User ID</th><th>Name</th><th>Name on the machine</th><th>Specialty</th><th>Now</th>${BFP.ok?"<th>Fingerprint</th>":""}<th>Enrolled (tick)</th></tr>${R.map(r=>`<tr><td class="n">${esc(r.no)}</td><td>${esc(r.name)}</td><td>${esc(r.mach)}</td><td>${esc(r.spec)}${r.prog?" · "+esc(r.prog):""}</td><td>${esc(r.where)}</td>${BFP.ok?`<td>${r.fp>0?"yes, "+r.fp:"none"}</td>`:""}<td class="t">${r.enr?"punched":""}</td></tr>`).join("")}</table><script>print()<\/script>`);w.document.close();return}
+ if(a==="biol-xl"){if(!window.XLSX){toast("The Excel library did not load. Reload the page.");return}const ws=XLSX.utils.json_to_sheet(R.map(r=>({"User ID":+r.no,"Name":r.name,"Name on the machine":r.mach,"Specialty":r.spec,"Programme":r.prog,"Now":r.where,...(BFP.ok?{"Fingerprint":r.fp>0?"Yes ("+r.fp+")":"No fingerprint yet"}:{}),"Punched yet":r.enr?"Yes":"Not yet"})));ws["!cols"]=[8,30,24,24,10,30,12].map(w=>({wch:w}));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Enrolment list");const buf=XLSX.write(wb,{bookType:"xlsx",type:"array"});
   try{await (DL||BROWSER_DL).save({filename:`Enrolment list ${title.replace(/[\\/:*?"<>|]/g,"-")} ${iso(TODAY)}.xlsx`,data:buf});toast("Excel file ready")}catch(err){if(err?.code!=="declined")toast("The file could not be saved")}}},true);
 if(typeof VIEW_ACTS!=="undefined")["bio-list","biol-print","biol-xl"].forEach(k=>VIEW_ACTS.add(k));
@@ -10983,8 +10985,8 @@ function bioNamesLine(){const s=BIO.st;if(!s||s.error)return"";const keys=(s.key
 {const _p=bioPeoplePanel;bioPeoplePanel=function(){let h=_p();const L=(DB.settings&&DB.settings.bio&&DB.settings.bio.people)||[];
  if(typeof LIVE!=="undefined"&&LIVE){bioStatus();bioUsersLoad()}else{BIO.users=DB.bioUsers||BIO.users||[];BPU.ok=true}
  if(L.length){h=h.replace("<th>On the machine</th>","<th>Name on the machine</th><th>On the machine now</th>");
-  L.forEach(x=>{const st=x.off?"":bioPersonOnMachine(x),mn=st==="name"?((BIO.users||[]).find(u=>String(u.u).trim()===String(x.no).trim())||{}).n||"":"",pill=st==="yes"?'<span class="pill p-ric">Yes</span>':st==="name"?`<span class="pill p-pause">Yes, under an older name</span><div class="subt">On the machine as: <b class="code">${esc(mn||"(no name)")}</b></div>`:st==="no"?'<span class="pill p-bad">Not yet</span>':st===null?'<span class="subt">checking…</span>':"";
-   const cell=`<td class="code">${esc(bioPersonName(x))}</td>`,i=h.indexOf(cell);if(i>=0)h=h.slice(0,i+cell.length)+`<td data-biop-on="${esc(x.no)}">${pill}</td>`+h.slice(i+cell.length)})}
+  L.forEach(x=>{const st=x.off?"":bioPersonOnMachine(x),mn=st==="name"?((BIO.users||[]).find(u=>String(u.u).trim()===String(x.no).trim())||{}).n||"":"",pill=st==="yes"?'<span class="pill p-ric">Yes</span>':st==="name"?`<span class="pill p-pause">Yes, under an older name</span><div class="subt">On the machine as: <b class="code">${esc(mn||"(no name)")}</b></div>`:st==="no"?'<span class="pill p-bad">Not yet</span>':st===null?'<span class="subt">checking…</span>':"";const fpl=!x.off&&BFP.ok?`<div class="subt" data-biop-fp="${esc(x.no)}">Fingerprint: ${bfpOf(x.no)>0?"yes ("+bfpOf(x.no)+")":"<b>not yet</b>"}</div>`:"";
+   const cell=`<td class="code">${esc(bioPersonName(x))}</td>`,i=h.indexOf(cell);if(i>=0)h=h.slice(0,i+cell.length)+`<td data-biop-on="${esc(x.no)}">${pill}${fpl}</td>`+h.slice(i+cell.length)})}
  const line=L.some(x=>!x.off)?bioNamesLine():"";
  if(line)h=h.replace('</h3>','</h3>'+line);
  if(L.some(x=>!x.off))h=h.replace('<div class="actions" style="justify-content:flex-start"><button class="btn small primary" data-act="biop-add">','<p class="subt" style="margin:0">The office computer adds new people within its next round (every few minutes). Then enrol each person\'s fingers on the machine under their number.</p><div class="actions" style="justify-content:flex-start"><button class="btn small primary" data-act="biop-add">');
@@ -11375,9 +11377,10 @@ function zkAdmins(){const i=ZK.info;if(!i||!i.result||!Array.isArray(i.result.ad
  ZK.list.filter(c=>c.kind==="admin"&&c.status==="done"&&(c.done||c.at||"")>=at).sort((a,b)=>(a.done||a.at)<(b.done||b.at)?-1:1).forEach(c=>{const n=String((c.arg||{}).no);if((c.arg||{}).on)A.add(n);else A.delete(n)});return[...A]}
 function zkMachineTab(){const can=!isViewer(),adm=isAdmin(),U=(BIO.users||[]).slice(),A=zkAdmins(),q=UI.zkQ.trim().toLowerCase();
  const seen=new Map();U.forEach(u=>{const k=String(u.u).trim();if(!seen.has(k))seen.set(k,u)});
- let rows=[...seen.values()].map(u=>({no:String(u.u).trim(),n:u.n||"",w:zkWho(u.u),adm:A?A.includes(String(u.u).trim()):null})).sort((a,b)=>(+a.no||0)-(+b.no||0));
- const cnt={all:rows.length,app:rows.filter(r=>!r.w||!r.w.use).length,adm:rows.filter(r=>r.adm).length};
- rows=rows.filter(r=>(UI.zkF==="app"?!r.w||!r.w.use:UI.zkF==="adm"?r.adm:true)&&(!q||(r.no+" "+r.n+" "+(r.w?r.w.t+" "+r.w.s:"")).toLowerCase().includes(q)));
+ let rows=[...seen.values()].map(u=>{const w=zkWho(u.u);return{no:String(u.u).trim(),n:u.n||"",w,wh:zkWhere(w),fp:bfpOf(u.u),adm:A?A.includes(String(u.u).trim()):null}}).sort((a,b)=>(+a.no||0)-(+b.no||0));
+ const FP=BFP.ok,all=rows;if(!FP&&(UI.zkF==="nofp"||UI.zkF==="fp"))UI.zkF="all";const inWh=rows.filter(zkWhOk);
+ const cnt={all:inWh.length,nofp:inWh.filter(r=>r.fp===0).length,fp:inWh.filter(r=>r.fp>0).length,app:inWh.filter(r=>!r.w||!r.w.use).length,adm:inWh.filter(r=>r.adm).length};
+ rows=inWh.filter(r=>(UI.zkF==="app"?!r.w||!r.w.use:UI.zkF==="adm"?r.adm:UI.zkF==="nofp"?r.fp===0:UI.zkF==="fp"?r.fp>0:true)&&(!q||(r.no+" "+r.n+" "+(r.w?r.w.t+" "+r.w.s:"")).toLowerCase().includes(q)));
  const last=ZK.list.slice(0,12);
  return`<div class="panel" style="display:grid;gap:10px"><h3 style="margin:0">The machine</h3>${zkComputerLine()}
   ${can?`<div class="actions" style="justify-content:flex-start"><button class="btn primary" data-act="zk-req" data-k="check">Check now</button><button class="btn" data-act="zk-req" data-k="info">Machine information</button></div>
@@ -11386,12 +11389,13 @@ function zkMachineTab(){const can=!isViewer(),adm=isAdmin(),U=(BIO.users||[]).sl
  ${adm?`<div class="panel" style="display:grid;gap:10px" id="zk-acts"><h3 style="margin:0">Do on the machine <span class="subt" style="font-weight:400">· Admins</span></h3>
   <div class="actions" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn" data-act="zk-enrol">Start enrolment</button><button class="btn" data-act="zk-req" data-k="time">Set the clock</button><button class="btn" data-act="zk-req" data-k="clear" data-arm="Tap again: save every punch, then clear the machine">Clear old punches</button><button class="btn" data-act="zk-req" data-k="restart" data-arm="Tap again to restart the machine">Restart the machine</button></div>
   <ul class="subt" style="margin:0;padding-left:18px;display:grid;gap:2px"><li><b>Start enrolment</b>: the machine asks for the person's finger three times, without anyone opening its menu. Ask them to stand at the machine first. It may not work on every machine; this page will say so.</li><li><b>Clear old punches</b>: every punch is saved in the app first; the machine pauses for a few seconds while it is emptied. Do it when the machine's memory is filling up.</li><li><b>Restart</b>: if the machine hangs. It is back in about a minute.</li></ul></div>`:""}
- <div class="panel flush" id="zk-users"><div class="toolbar" style="flex-wrap:wrap;gap:8px;padding:12px 14px 0"><h3 style="margin:0;flex:1 1 auto">People on the machine · ${cnt.all}</h3>
-  <div class="chips">${[["all","All"],["app","Not in use in the app"],["adm","Machine admins"]].map(([k,l])=>`<button class="chip" data-zkf="${k}" aria-pressed="${UI.zkF===k}">${l}<span class="c">${k==="adm"&&!A?"?":cnt[k]}</span></button>`).join("")}</div>
-  <input id="zk-q" type="search" placeholder="Number or name" value="${esc(UI.zkQ)}" aria-label="Search people on the machine" style="max-width:220px"></div>
-  ${!U.length?`<p class="subt" style="padding:0 14px 12px">The office computer has not sent the machine's list of people yet.</p>`:`<div class="tblwrap"><table><thead><tr><th>No.</th><th>Name on the machine</th><th>In the app</th>${A?"<th>Admin</th>":""}${adm?"<th></th>":""}</tr></thead><tbody>
-  ${rows.map(r=>`<tr data-zkno="${esc(r.no)}"><td class="code">${esc(r.no)}</td><td class="code">${esc(r.n)}</td><td>${r.w?(r.w.k==="pgt"?`<a href="#pgt-${r.w.p.id}">${esc(r.w.t)}</a>`:esc(r.w.t))+`<div class="subt">${esc(r.w.s)}</div>`:'<span class="subt">Not in the app</span>'}</td>${A?`<td>${r.adm?'<span class="pill p-pause">Admin</span>':""}</td>`:""}
-   ${adm?`<td class="actions">${A?`<button class="btn small" data-act="zk-admin" data-no="${esc(r.no)}" data-on="${r.adm?"":"1"}">${r.adm?"Remove admin":"Make admin"}</button>`:""}${!r.w||!r.w.use?`<button class="btn small danger" data-act="zk-remove" data-no="${esc(r.no)}">Remove</button>`:""}</td>`:""}</tr>`).join("")||`<tr><td colspan="5" class="empty">Nobody here.</td></tr>`}</tbody></table></div>`}
+ <div class="panel flush" id="zk-users"><div class="toolbar" style="flex-wrap:wrap;gap:8px;padding:12px 14px 0"><h3 style="margin:0;flex:1 1 auto">People on the machine · ${all.length}</h3>
+  <div class="chips">${[["all","All"],...(FP?[["nofp","No fingerprint yet"],["fp","Has a fingerprint"]]:[]),["app","Not in use in the app"],["adm","Machine admins"]].map(([k,l])=>`<button class="chip" data-zkf="${k}" aria-pressed="${UI.zkF===k}">${l}<span class="c">${k==="adm"&&!A?"?":cnt[k]}</span></button>`).join("")}</div>
+  ${U.length?zkWhSel(all):""}<input id="zk-q" type="search" placeholder="Number or name" value="${esc(UI.zkQ)}" aria-label="Search people on the machine" style="max-width:220px"></div>
+  ${U.length&&bfpNote()?`<div style="padding:8px 14px 0">${bfpNote()}</div>`:""}
+  ${!U.length?`<p class="subt" style="padding:0 14px 12px">The office computer has not sent the machine's list of people yet.</p>`:`<div class="tblwrap"><table><thead><tr><th>No.</th><th>Name on the machine</th><th>In the app</th>${FP?"<th>Fingerprint</th>":""}${A?"<th>Admin</th>":""}${adm?"<th></th>":""}</tr></thead><tbody>
+  ${rows.map(r=>`<tr data-zkno="${esc(r.no)}"><td class="code">${esc(r.no)}</td><td class="code">${esc(r.n)}</td><td>${r.w?(r.w.k==="pgt"?`<a href="#pgt-${r.w.p.id}">${esc(r.w.t)}</a>`:esc(r.w.t))+`<div class="subt">${esc(r.w.s)}</div>`:'<span class="subt">Not in the app</span>'}</td>${FP?`<td data-zkfp="${esc(r.no)}">${bfpPill(r.no)}</td>`:""}${A?`<td>${r.adm?'<span class="pill p-pause">Admin</span>':""}</td>`:""}
+   ${adm?`<td class="actions">${A?`<button class="btn small" data-act="zk-admin" data-no="${esc(r.no)}" data-on="${r.adm?"":"1"}">${r.adm?"Remove admin":"Make admin"}</button>`:""}${!r.w||!r.w.use?`<button class="btn small danger" data-act="zk-remove" data-no="${esc(r.no)}">Remove</button>`:""}</td>`:""}</tr>`).join("")||`<tr><td colspan="6" class="empty">Nobody here.</td></tr>`}</tbody></table></div>`}
   ${adm&&!A&&U.length?`<p class="subt" style="padding:0 14px 12px;margin:0">Press <b>Machine information</b> to see who is a machine admin and change it.</p>`:""}</div>
  <details class="panel" id="zk-reqs" ${zkWaiting()?"open":""}><summary style="cursor:pointer;font-weight:700">Requests to the machine · ${ZK.list.length}${zkWaiting()?' <span class="pill p-pause">waiting</span>':""}</summary>
   ${last.length?`<div class="tblwrap" style="margin-top:8px"><table><thead><tr><th>When</th><th>Request</th><th>Result</th>${can?"<th></th>":""}</tr></thead><tbody>${last.map(c=>`<tr><td>${fdt(c.at)}<div class="subt">${esc(String(c.by||"").replace(/@.*/,""))}</div></td><td>${esc(zkReqTxt(c))}</td><td>${zkPill(c)}<div class="subt">${esc(zkResTxt(c))}</div></td>${can?`<td>${c.status==="wait"?`<button class="btn small" data-act="zk-cancel" data-id="${c.id}">Cancel</button>`:""}</td>`:""}</tr>`).join("")}</tbody></table></div>`:`<p class="subt">No requests yet.</p>`}</details>`}
@@ -11680,6 +11684,44 @@ document.addEventListener("change",e=>{const t=e.target;if(!DB||!t.dataset)retur
 document.addEventListener("click",e=>{const t=e.target.closest("[data-rgq],[data-rgfl]");if(!t||!DB)return;
  if(t.dataset.rgq){[UI.rgF,UI.rgT]=rgQuick(t.dataset.rgq);render();return}
  if(t.dataset.rgfl){UI.rgFl=t.dataset.rgfl;render()}});
+
+/* ---------- Fingerprints on the machine (p98; sql/22_bio_fingerprints.sql; bridge 1.5) ----------
+   The office computer (bridge 1.5) sends how many fingers each machine number has (never the fingerprints
+   themselves), only when the machine's number of fingerprints changes and once a day. dme_bio_fp_get gives the
+   counts to staff. Prototype: DB.bioFp {number: fingers}.
+   Shown on: Fingerprint machine → Machine (column "Fingerprint", chips "No fingerprint yet" / "Has a fingerprint",
+   a "Who" select: PGTs at RIC, not at RIC, each place, staff and others, not in the app), the enrolment list
+   (column and "Only those with no fingerprint yet"), the PGT profile (attendance panel) and Staff and others. */
+const BFP={at:0,busy:false,ok:false,map:new Map(),when:null,none:false};
+UI.zkWh=UI.zkWh||"";
+function bfpSet(list,when){const m=new Map();(list||[]).forEach(x=>{const k=String(x.u).trim(),f=+x.f||0;if(!m.has(k)||f>m.get(k))m.set(k,f)});BFP.map=m;BFP.ok=m.size>0;BFP.when=when||null}
+async function bfpLoad(force){
+ if(typeof LIVE==="undefined"||!LIVE||!SYNC||!SYNC.sb){const o=DB.bioFp||{};bfpSet(Object.keys(o).map(u=>({u,f:o[u]})),DB.bioFpAt||null);return}
+ if(BFP.busy||(!force&&Date.now()-BFP.at<120000))return;BFP.busy=true;BFP.at=Date.now();let was=BFP.ok+"|"+BFP.map.size+"|"+BFP.when;
+ try{const{data,error}=await SYNC.sb.rpc("dme_bio_fp_get");if(error)BFP.none=true;else if(data&&!data.error){BFP.none=false;bfpSet(data.list,data.at)}}catch(e){}
+ BFP.busy=false;if(was===BFP.ok+"|"+BFP.map.size+"|"+BFP.when)return;
+ const b=document.getElementById("biol-tbl");if(b)b.innerHTML=bioListTable();
+ if(["zk","pgt","settings"].includes(route.v))render()}
+/* fingers recorded for a machine number: a number, or null when not known (not read yet, or not on the machine) */
+function bfpOf(no){if(!BFP.ok)return null;const v=BFP.map.get(String(no==null?"":no).trim());return v==null?null:v}
+function bfpPill(no,notOn){const f=bfpOf(no);if(f==null)return notOn&&BFP.ok?'<span class="pill p-bad">No fingerprint yet</span><div class="subt">Not on the machine</div>':'<span class="subt">—</span>';
+ return f>0?`<span class="pill p-ric">Yes · ${f} finger${f===1?"":"s"}</span>`:'<span class="pill p-bad">No fingerprint yet</span>'}
+const bfpTxt=no=>{const f=bfpOf(no);return f==null?"":f>0?`Yes (${f} finger${f===1?"":"s"})`:"No fingerprint yet"};
+function bfpNote(){if(BFP.ok)return BFP.when?`<p class="subt" style="margin:0" id="bfp-when">Fingerprints as the machine had them on ${fdt(BFP.when)}. The office computer reads them again when someone's fingers are enrolled or removed.</p>`:"";
+ if(typeof LIVE!=="undefined"&&LIVE)return`<p class="subt" style="margin:0" id="bfp-when">Which numbers have a fingerprint shows here once <b>22_bio_fingerprints.sql</b> has been run and the office computer runs bridge 1.5 or newer.</p>`;return""}
+
+/* ---------- Machine tab: who is each number, and the filters ---------- */
+function zkWhere(w){if(!w)return"none";if(w.k==="staff")return"staff";return bioWhereOf(w.p)}
+const ZK_WH_FIX=[["","Everyone"],["ric","PGTs at RIC"],["out","PGTs not at RIC"],["staff","Staff and others"],["none","Not in the app"]];
+function zkWhOk(r){const w=UI.zkWh;if(!w)return true;if(w==="ric")return r.wh==="At RIC";if(w==="out")return r.wh!=="At RIC"&&r.wh!=="staff"&&r.wh!=="none";return r.wh===w}
+function zkWhSel(rows){const L=[...new Set(rows.map(r=>r.wh))].filter(x=>!["At RIC","staff","none"].includes(x)).sort();
+ return`<select id="zk-wh" aria-label="Who" style="max-width:240px">${ZK_WH_FIX.map(([k,l])=>`<option value="${k}" ${UI.zkWh===k?"selected":""}>${l}</option>`).join("")}${L.map(x=>`<option value="${esc(x)}" ${UI.zkWh===x?"selected":""}>${esc(x)}</option>`).join("")}</select>`}
+document.addEventListener("change",e=>{const t=e.target;if(t&&t.id==="zk-wh"){UI.zkWh=t.value;render()}});
+
+/* ---------- views that load the counts ---------- */
+{const _v=vZk;vZk=function(){bfpLoad();return _v.apply(this,arguments)}}
+{const _s=sheetBioList;sheetBioList=function(){bfpLoad();return _s.apply(this,arguments)}}
+{const _p=bioProfileHtml;bioProfileHtml=function(p){if(p&&p.bioNo)bfpLoad();return _p.apply(this,arguments)}}
 
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{

@@ -5,6 +5,8 @@ drop function if exists public.dme_bio_key_swap() cascade;
 drop function if exists public.dme_bio_keys();
 drop function if exists public.dme_bio_key_conf(bigint, jsonb);
 drop function if exists public.dme_bio_key_again(bigint);
+drop function if exists public.dme_bio_fp(text, text, jsonb);
+drop function if exists public.dme_bio_fp_get();
 drop function if exists public.dme_bio_key_del(bigint);
 drop function if exists public.dme_bio_cmd_add(text, jsonb);
 drop function if exists public.dme_bio_cmd_list();

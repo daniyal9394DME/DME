@@ -5,7 +5,8 @@ Reads punches from the ZKTeco attendance machine on the office network and sends
 to the DME&T Office app every few minutes. Runs on one office computer that is always on
 and on the same network as the machine.
 
-Fingerprints stay on the machine. Only "machine number + date and time" is sent.
+Fingerprints stay on the machine. Only "machine number + date and time" is sent, and (bridge 1.5) how many
+fingers each machine number has, so the app can show who still needs to enrol.
 It also puts each PGT's machine number and name (with a short specialty tag) on the machine,
 so staff only have to register the fingerprints there. It never deletes anyone from the
 machine and never touches fingerprints, admins, or numbers the app does not list.
@@ -14,7 +15,7 @@ First time:
     1. Install Python 3 (python.org; tick "Add Python to PATH").
     2. In a Command Prompt:   py -m pip install pyzk
     3. In this folder:        py dme-bridge.py --setup
-       (machine IP address, then the bridge key made in the app: Settings -> Biometric attendance)
+       (or use the settings file from the app: Fingerprint machine -> Office computer -> Settings file)
     4. Check:                 py dme-bridge.py --test
     5. Run it:                double-click dme-bridge-start.bat (put a shortcut to it in the Startup folder)
 
@@ -31,10 +32,12 @@ How often (bridge 1.4; can be changed in dme-bridge.json):
     every 60 seconds   asks the machine only how many punches and people it holds (a very small request);
                        the full list is read only when that number has changed.
     every 5 minutes    a full round anyway (names from the app, the clock).
+    Bridge 1.5: the list of fingerprints is read only when the machine's number of fingerprints has changed
+    (or once a day), and only the number of fingers per machine number goes to the app.
 """
 import datetime, json, os, sys, time, urllib.request, urllib.error, ssl, socket, traceback
 
-VERSION = "1.4"
+VERSION = "1.5"
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONF = os.path.join(HERE, "dme-bridge.json")
 STATE = os.path.join(HERE, "dme-bridge-state.json")
@@ -72,6 +75,11 @@ def save(path, data):
 
 
 # ---------- the app (Supabase) ----------
+KEY_MSG = ("the app did not accept the bridge key: this settings file is no longer in use. In the app open "
+           "Fingerprint machine -> Office computer -> Settings file -> Download the settings file again, put the new "
+           "dme-bridge.json in this folder (replace the old one) and start the bridge again")
+
+
 def rpc(cfg, name, body):
     url = cfg["app_url"].rstrip("/") + "/rest/v1/rpc/" + name
     key = cfg["app_key"]
@@ -99,7 +107,7 @@ def send(cfg, sn, rows, users=None, info=None):
         if not isinstance(res, dict) or res.get("error"):
             err = (res or {}).get("error") if isinstance(res, dict) else res
             if err == "bad_key":
-                raise RuntimeError("the app did not accept the bridge key: make a new one in Settings -> Biometric attendance and run --setup")
+                raise RuntimeError(KEY_MSG)
             raise RuntimeError(f"the app refused the punches: {err}")
         added += int(res.get("added") or 0)
     return added
@@ -242,7 +250,7 @@ def cycle(cfg, state, test=False):
             try:
                 ro = rpc(cfg, "dme_bio_roster", {"p_key": cfg["bridge_key"]})
                 if isinstance(ro, dict) and ro.get("error") == "bad_key":
-                    raise RuntimeError("the app did not accept the bridge key: make a new one in Settings -> Biometric attendance and run --setup")
+                    raise RuntimeError(KEY_MSG)
                 if isinstance(ro, dict) and isinstance(ro.get("list"), list):
                     roster_n = len(ro["list"])
                     limit = name_limit(conn)
@@ -279,6 +287,31 @@ def cycle(cfg, state, test=False):
         # the machine's list goes to the app every round, so the app always shows what is on the machine now
         if raw_users is not None:
             users = [{"u": str(u.user_id).strip(), "n": (u.name or "").strip()} for u in raw_users]
+        # bridge 1.5: how many fingers each number has, read only when the machine's fingerprint count changed (or daily)
+        fps, fp_n = None, None
+        try:
+            conn.read_sizes()
+            fp_n = int(getattr(conn, "fingers", 0) or 0)
+        except Exception:
+            fp_n = None
+        if raw_users is not None and not test and (fp_n is None or fp_n != state.get("fp_n") or state.get("fp_day") != today):
+            try:
+                tm = conn.get_templates() or []
+                slot = {}
+                for u in raw_users:
+                    slot[getattr(u, "uid", None)] = str(u.user_id).strip()
+                cnt = {}
+                for t in tm:
+                    if getattr(t, "valid", 1) in (0, False):
+                        continue
+                    no = slot.get(getattr(t, "uid", None))
+                    if no:
+                        cnt[no] = cnt.get(no, 0) + 1
+                fps = [{"u": str(u.user_id).strip(), "f": cnt.get(str(u.user_id).strip(), 0)} for u in raw_users]
+            except Exception as e:
+                if state.get("fp_warned") != today:
+                    log(f"could not read the list of fingerprints: {str(e)[:150] or e.__class__.__name__}")
+                    state["fp_warned"] = today
         # the machine's clock: put it right once a day if it is more than 2 minutes out
         drift = None
         try:
@@ -311,14 +344,23 @@ def cycle(cfg, state, test=False):
         return
     info = {"version": VERSION, "pc": cfg.get("label"), "ip": cfg["device_ip"], "stored": len(recs), "people": len(raw_users) if raw_users is not None else None,
             "drift": drift, "named": named, "namelen": name_limit(conn), "pending": pending, "notkept": notkept[:20],
-            "roster": roster_n, "nameerr": nameerr, "refused": [[u, w[:80]] for u, w in failed[:10]]}
+            "roster": roster_n, "nameerr": nameerr, "refused": [[u, w[:80]] for u, w in failed[:10]],
+            "fingers": fp_n}
     added = send(cfg, sn, rows, users, info)
     if users is not None:  # the app forgets numbers no longer on the machine (needs 20_bio_machine_requests.sql)
         try:
             rpc(cfg, "dme_bio_user_keep", {"p_key": cfg["bridge_key"], "p_sn": sn, "p_uids": [u["u"] for u in users]})
         except Exception:
             pass
-    state["q"] = [len(recs), len(raw_users) if raw_users is not None else None]
+    if fps is not None:  # needs 22_bio_fingerprints.sql; until then the app simply does not show it
+        try:
+            r = rpc(cfg, "dme_bio_fp", {"p_key": cfg["bridge_key"], "p_sn": sn, "p_list": fps})
+            if isinstance(r, dict) and r.get("ok"):
+                state["fp_n"], state["fp_day"] = fp_n, today
+                log(f"fingerprints: {sum(1 for x in fps if x['f'])} of {len(fps)} numbers have one")
+        except Exception:
+            pass
+    state["q"] = [len(recs), len(raw_users) if raw_users is not None else None, fp_n]
     if recs:
         state["last"] = max(a.timestamp for a in recs).strftime("%Y-%m-%d %H:%M:%S")
     if users is not None:
@@ -335,14 +377,14 @@ def quick_changed(cfg, state):
     conn = machine(cfg)
     try:
         conn.read_sizes()
-        now = [int(getattr(conn, "records", 0) or 0), int(getattr(conn, "users", 0) or 0)]
+        now = [int(getattr(conn, "records", 0) or 0), int(getattr(conn, "users", 0) or 0), int(getattr(conn, "fingers", 0) or 0)]
     finally:
         try:
             conn.disconnect()
         except Exception:
             pass
-    before = state.get("q") or [None, None]
-    return now[0] != before[0] or (before[1] is not None and now[1] != before[1])
+    before = (state.get("q") or []) + [None, None, None]
+    return now[0] != before[0] or (before[1] is not None and now[1] != before[1]) or (before[2] is not None and now[2] != before[2])
 
 
 def find_user(conn, no):
@@ -465,6 +507,8 @@ def ask_requests(cfg, state):
     """Asks the app for requests (this does not touch the machine) and carries them out one by one.
     Returns True if a full round was done."""
     res = rpc(cfg, "dme_bio_cmd_next", {"p_key": cfg["bridge_key"], "p_ver": VERSION})
+    if isinstance(res, dict) and res.get("error") == "bad_key":
+        raise RuntimeError(KEY_MSG)
     if not isinstance(res, dict) or res.get("error"):
         raise RuntimeError(f"the app did not give the requests: {res}")
     full = False
@@ -495,7 +539,7 @@ def setup():
     ask("device_ip", "Machine IP address (on the machine: Menu -> Comm. -> Ethernet)")
     ask("device_port", "Machine port (usually 4370)")
     ask("device_password", "Machine communication password (Comm Key; usually 0)")
-    print("\nThe next three come from the app: Settings -> Biometric attendance -> Make a bridge key.")
+    print("\nThe next three come from the app (Fingerprint machine -> Office computer). Easier: download the settings file there.")
     ask("app_url", "App address (https://....supabase.co)")
     ask("app_key", "App public key")
     ask("bridge_key", "Bridge key")
@@ -553,8 +597,25 @@ def main():
         f"a look at the machine every {quick_s or '-'} s, a full round every {every // 60} minutes. Leave this window open (minimise it).")
     next_full = next_quick = next_ask = 0.0
     ask_off_until, quick_warned = 0.0, 0.0
+    try:
+        conf_at = os.path.getmtime(CONF)
+    except OSError:
+        conf_at = 0
     while True:
         now = time.time()
+        # a new settings file put in the folder is used at once (no need to restart)
+        try:
+            m = os.path.getmtime(CONF)
+            if m != conf_at:
+                conf_at = m
+                new = load(CONF, DEFAULTS)
+                if all(new.get(k) for k in ("device_ip", "app_url", "app_key", "bridge_key")):
+                    cfg = new
+                    log(f"new settings file found: using it (machine {cfg['device_ip']})")
+                    next_ask = next_full = 0.0
+                    ask_off_until = 0.0
+        except OSError:
+            pass
         if ask_s and now >= next_ask and now >= ask_off_until:
             next_ask = now + max(5, ask_s)
             try:
@@ -566,6 +627,10 @@ def main():
                 if "PGRST202" in msg or "404" in msg or "dme_bio_cmd_next" in msg:
                     log("requests from the app are not set up yet (run 20_bio_machine_requests.sql in Supabase); trying again in an hour")
                     ask_off_until = now + 3600
+                elif msg == KEY_MSG:
+                    log(f"problem: {e}")
+                    ask_off_until = now + 600
+                    next_full = max(next_full, now + 600)
                 else:
                     log(f"problem asking the app for requests: {e}")
                     ask_off_until = now + 60

@@ -357,3 +357,5 @@ details.uf-fold[open]>summary{margin-bottom:8px}
 .rg-l{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;white-space:nowrap}
 .rg-q{display:inline-flex;flex-wrap:wrap;gap:6px}
 #bd-depts select{max-width:100%}
+/* table rows: a cell of buttons stays a table cell, so every row lines up (p98) */
+table td.actions{display:table-cell;white-space:nowrap;vertical-align:middle}table td.actions>.btn{margin:2px 6px 2px 0;vertical-align:middle}
