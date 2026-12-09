@@ -349,3 +349,7 @@ details.uf-fold[open]>summary{margin-bottom:8px}
 .tblwrap.tall{max-height:78vh;overflow:auto}
 .tblwrap.tall thead th{position:sticky;top:0;z-index:2}
 @media print{.totop,details.more-acts>summary{display:none!important}.more-pop{position:static;box-shadow:none;border:0}details.uf-fold>summary{display:none}}
+/* p96: office computers */
+.bkm-acts{display:flex;flex-wrap:wrap;gap:6px}
+.bkm-note{margin-top:2px}
+.bkm-tbl th{font-weight:600;text-align:left;background:none;position:static}
