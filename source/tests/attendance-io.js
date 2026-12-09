@@ -10,6 +10,8 @@ for(const[k,v] of Object.entries(R))await ctx.route('**/'+k,r=>r.fulfill({path:N
 await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:'',contentType:'text/css'}));
 const d=await ctx.newPage();d.on('pageerror',e=>console.log('ERR',e.message,(e.stack||'').slice(0,300)));d.on('dialog',x=>x.accept());
 await d.goto(U);await d.waitForTimeout(1200);
+// these checks are for the usual-duty rules: duty from punches (p99, Cardiology) is tested in duty-from-punches.js
+await d.evaluate(()=>{DB.settings.bio={...(DB.settings.bio||{}),auto:{'General Cardiology':{on:false},'Cardiology':{on:false}}};persist()});
 const S=await d.evaluate(()=>{const mon=brevMon(iso(TODAY)),from=bioAdd(mon,-7),days=[0,1,2,3,4,5].map(i=>bioAdd(from,i));
  const ok=p=>days.every(D=>!bioWhy(p,D));const by={};surPop().filter(ok).forEach(p=>{(by[p.spec]=by[p.spec]||[]).push(p)});
  const spec=Object.keys(by).find(s=>by[s].length>=2),[a,c]=by[spec];DB.pgts.forEach(p=>{p.bioNo=''});a.bioNo='901';c.bioNo='902';DB.bioex=[];DB.bioduty=[];
