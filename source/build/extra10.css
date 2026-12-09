@@ -353,3 +353,7 @@ details.uf-fold[open]>summary{margin-bottom:8px}
 .bkm-acts{display:flex;flex-wrap:wrap;gap:6px}
 .bkm-note{margin-top:2px}
 .bkm-tbl th{font-weight:600;text-align:left;background:none;position:static}
+/* p97: date range, duty hours */
+.rg-l{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;white-space:nowrap}
+.rg-q{display:inline-flex;flex-wrap:wrap;gap:6px}
+#bd-depts select{max-width:100%}
