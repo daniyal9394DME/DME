@@ -19,10 +19,11 @@ const cnt=async()=>d.evaluate(()=>{const c=document.querySelector('#bellbtn .bel
 expect(!!(await d.$('#bellbtn')),'bell in the top bar');
 const c0=await cnt();expect(c0>=4,'new items counted: '+c0);
 await d.click('#bellbtn');await d.waitForTimeout(200);const items=await d.$$eval('.nt-item',a=>a.map(x=>x.dataset.nt));
+expect((await d.$$('.nt-item.unread')).length===c0&&await cnt()===0,'opening the bell: the new ones stay highlighted while it is open, and the count clears');
 expect(['task_new:TN1','obs_new:VN1','pgt_new:PN1'].every(k=>items.includes(k))&&items.some(k=>/^task_due:TN1/.test(k)),'lists the new task, task due today, observership application and PGT registration');
 await d.click('.nt-item[data-nt="task_new:TN1"]');await d.waitForTimeout(300);
-expect(await d.evaluate(()=>location.hash)==='#task-TN1','opening one goes to it');expect(await cnt()===c0-1,'and marks it read');
-await d.click('#bellbtn');await d.click('[data-act="nt-all"]');await d.waitForTimeout(200);expect(await cnt()===0,'mark all as read');
+expect(await d.evaluate(()=>location.hash)==='#task-TN1','opening one goes to it');expect(await cnt()===0,'opening the list marks what it shows as read');
+await d.click('#bellbtn');await d.waitForTimeout(150);expect(!(await d.$('[data-act="nt-all"]'))&&(await d.$$('.nt-item.unread')).length===0,'opened again: nothing new, no "Mark all as read"');
 await d.keyboard.press('Escape');await d.waitForTimeout(100);expect(!(await d.isVisible('.ntpanel')),'Esc closes the panel');
 await d.click('#bellbtn');await d.waitForTimeout(150);const vp=d.viewportSize();await d.mouse.click(vp.width/3,vp.height/2);await d.waitForTimeout(150);
 expect(!(await d.isVisible('.ntpanel')),'a click outside closes the panel');
