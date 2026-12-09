@@ -7,8 +7,12 @@ const PG=process.env.PGURL;
 if(PG){const sql=q=>execFileSync('psql',[PG,'-q','-t','-A','-v','ON_ERROR_STOP=1','-f','-'],{encoding:'utf8',input:q+';'}).trim();
  const ws=(id,extra)=>sql(`delete from dme_records where coll='workshops' and id='${id}';insert into dme_records(coll,id,ord,data) values('workshops','${id}',0,'${JSON.stringify({id,title:'Test workshop',month:'2099-01',date:'2099-01-20',seats:2,fee:0,payMode:'free',regOpen:true,regs:[],...extra})}'::jsonb)`);
  const reg=(id,m)=>JSON.parse(sql(`select public.dme_submit_reg('${id}','{"name":"Test ${m}","mobile":"0300-00000${m}"}'::jsonb)`));
- ws('WT1',{});expect(reg('WT1','01').status==='Confirmed'&&reg('WT1','02').status==='Confirmed','db: two seats filled');
- expect(reg('WT1','03').error==='full','db: third person refused, form closed when full (default)');
+ ws('WT1',{whenFull:'close'});expect(reg('WT1','01').status==='Confirmed'&&reg('WT1','02').status==='Confirmed','db: two seats filled');
+ expect(reg('WT1','03').error==='full','db: third person refused, form closed when full ("Close the form" chosen)');
+ ws('WT5',{waitMax:2});reg('WT5','01');reg('WT5','02');expect(reg('WT5','03').status==='Waiting list'&&reg('WT5','04').status==='Waiting list','db: waiting list by default (24)');
+ expect(reg('WT5','05').error==='wait_full','db: refused once the waiting list is full (waitMax 2)');
+ ws('WT6',{});expect(JSON.parse(sql(`select public.dme_public_form('reg','WT6')`)).w.whenFull==='wait','db: the public form gets "wait" when not set');
+ ws('WT7',{seats:1});reg('WT7','00');for(let i=1;i<=12;i++)reg('WT7',String(i).padStart(2,'0'));expect(reg('WT7','13').error==='wait_full','db: 12 waiting-list places when not set');
  ws('WT2',{whenFull:'wait'});reg('WT2','01');reg('WT2','02');expect(reg('WT2','03').status==='Waiting list','db: waiting list when chosen');
  ws('WT3',{regClose:'2000-01-01T10:00'});expect(reg('WT3','01').error==='closed','db: refused after the closing date and time');
  ws('WT4',{regClose:'2099-01-10T23:59'});expect(reg('WT4','01').status==='Confirmed','db: open before the closing date');
@@ -27,7 +31,8 @@ const wid=await d.evaluate(()=>{const w=DB.workshops.find(w=>w.stage>=3&&w.stage
 await d.goto(U+'#ws-'+wid);await d.waitForTimeout(500);
 // settings: closing date and time, when full
 await d.evaluate(()=>sheetRegSettings(DB.workshops.find(w=>w.id===route.id)));await d.waitForTimeout(200);
-expect(await d.$('#sheetform [name=rcd]')!==null&&await d.$eval('#sheetform [name=wf]',e=>e.value)==='close','settings: closing date and "close the form" by default');
+expect(await d.$('#sheetform [name=rcd]')!==null&&await d.$eval('#sheetform [name=wf]',e=>e.value)==='wait'&&await d.$eval('#sheetform [name=wm]',e=>e.value)==='12','settings: closing date; a waiting list of 12 by default');
+await d.selectOption('#sheetform [name=wf]','close');
 const cd=await d.evaluate(()=>{const x=new Date(TODAY);x.setDate(x.getDate()+5);return iso(x)});
 await d.fill('#sheetform [name=s]','3');await d.fill('#sheetform [name=rcd]',cd);await d.fill('#sheetform [name=rct]','17:00');await d.click('[data-act="save"]');await d.waitForTimeout(300);
 expect(await d.evaluate(()=>DB.workshops.find(w=>w.id===route.id).regClose)===cd+'T17:00','closing date and time saved');
@@ -43,9 +48,17 @@ await d.screenshot({path:OUT+'ws-reg-form.png'});
 await d.evaluate(()=>{const w=DB.workshops.find(w=>w.id===route.id);w.regs.push({id:'RGx3',at:new Date().toISOString(),a:{name:'Test 3'},status:'Confirmed'});persist();render()});await d.waitForTimeout(200);
 expect(/All 3 seats are filled\. Registration is closed\./.test(await d.textContent('main'))&&!(await d.$('#rgform')),'full: form closed');
 await d.goto(U+'#ws-'+wid);await d.waitForTimeout(300);expect(/Closed: all seats filled/.test(await d.textContent('main')),'workshop page: closed, all seats filled');
-// waiting list when chosen
-await d.evaluate(()=>{DB.workshops.find(w=>w.id===route.id).whenFull='wait';persist()});await d.goto(U+'#reg-'+wid);await d.waitForTimeout(300);
-expect(!!(await d.$('#rgform'))&&/waiting list/i.test(await d.textContent('main .seatbox')),'waiting list chosen: form stays open when full');
+// waiting list when chosen: 2 places, then the form closes
+await d.goto(U+'#ws-'+wid);await d.waitForTimeout(300);
+await d.evaluate(()=>sheetRegSettings(DB.workshops.find(w=>w.id===route.id)));await d.waitForTimeout(200);await d.selectOption('#sheetform [name=wf]','wait');await d.fill('#sheetform [name=wm]','2');await d.click('[data-act="save"]');await d.waitForTimeout(300);
+expect(await d.evaluate(()=>{const w=DB.workshops.find(w=>w.id===route.id);return w.whenFull==='wait'&&w.waitMax===2}),'waiting list places saved');
+expect(/when full: waiting list of 2 \(0 on it\)/.test(await d.textContent('main')),'workshop page: waiting list of 2');
+await d.goto(U+'#reg-'+wid);await d.waitForTimeout(300);
+expect(!!(await d.$('#rgform'))&&/2 waiting-list places left/i.test(await d.textContent('main .seatbox')),'waiting list chosen: form stays open when full, 2 places left');
+await d.evaluate(()=>{const w=DB.workshops.find(w=>w.id===route.id);for(let i=0;i<2;i++)w.regs.push({id:'RGw'+i,at:new Date().toISOString(),a:{name:'Wait '+i},status:'Waiting list'});persist();render()});await d.waitForTimeout(200);
+expect(/All 3 seats and the 2 waiting-list places are filled/.test(await d.textContent('main'))&&!(await d.$('#rgform')),'waiting list full: form closed');
+await d.goto(U+'#ws-'+wid);await d.waitForTimeout(300);expect(/Closed: seats and waiting list full/.test(await d.textContent('main')),'workshop page: closed, seats and waiting list full');
+await d.goto(U+'#reg-'+wid);await d.waitForTimeout(300);
 // closing date passed
 await d.evaluate(()=>{const w=DB.workshops.find(w=>w.id===route.id);w.regs=[];w.regClose='2000-01-01T09:00';persist();render()});await d.waitForTimeout(200);
 expect(/Registration closed on/.test(await d.textContent('main'))&&!(await d.$('#rgform')),'closing date passed: form closed by itself');
