@@ -85,13 +85,11 @@ await d.selectOption('#sheetform [name="k"]','od');await d.click('.sheet footer 
 x=await day(S.c.id,S.days[0]);expect(x.st==='Excused'&&cdel==='m','the office records official duty for a day: excused');
 // settings: duty hours and the repeat-punch window
 await d.evaluate(()=>{location.hash='#settings'});await d.waitForTimeout(400);await d.click('main .st-tab[data-sttab="bio"]');await d.waitForTimeout(300);
-expect(!!(await d.$('#bd-set-link'))&&!(await d.$('#set-bio [data-bioset="min"]')),'Settings link to the duty hours; the old "full day" box is gone');
+expect(await d.$$eval('#bd-duties tbody tr',t=>t.length)===4&&!(await d.$('#set-bio [data-bioset="min"]')),'Settings show the four duties; the old "full day" box is gone');
 await d.fill('#set-bio [data-bdnum="dup"]','0');await d.dispatchEvent('#set-bio [data-bdnum="dup"]','change');await d.waitForTimeout(200);
 x=await day(S.a.id,S.days[1]);expect(x.last==='08:13','repeat-punch window 0: the 08:13 punch counts again');
 await d.fill('#set-bio [data-bdnum="dup"]','15');await d.dispatchEvent('#set-bio [data-bdnum="dup"]','change');await d.waitForTimeout(200);
-await d.evaluate(()=>{UI.bioView='duty';location.hash='#bio'});await d.waitForTimeout(500);
-expect(await d.$$eval('#bd-duties tbody tr',t=>t.length)===4,'Duty hours tab shows the four duties');
-await d.fill('#bd-duties [data-bdd="1.t"]','20:00');await d.dispatchEvent('#bd-duties [data-bdd="1.t"]','change');await d.waitForTimeout(200);
+await d.fill('#set-bio [data-bdd="1.t"]','20:00');await d.dispatchEvent('#set-bio [data-bdd="1.t"]','change');await d.waitForTimeout(200);
 expect(await d.evaluate(()=>bdDuties()[1].t)==='20:00','duty hours can be changed');
 await d.click('[data-act="bd-dadd"]');await d.waitForTimeout(300);expect(await d.$$eval('#bd-duties tbody tr',t=>t.length)===5,'a duty can be added');
 // a review made before this keeps the earlier form

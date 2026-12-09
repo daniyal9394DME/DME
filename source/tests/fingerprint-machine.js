@@ -46,7 +46,7 @@ await d.click('[data-zktab="numbers"]');await d.waitForTimeout(300);expect(await
 await d.click('[data-zktab="computer"]');await d.waitForTimeout(300);expect(/office computer/i.test(await d.textContent('main'))&&await d.isVisible('#set-bio'),'Office computer tab');
 // Settings keeps the attendance rules only, with a link here
 await d.evaluate(()=>{location.hash='#settings'});await d.waitForTimeout(400);await d.click('main .st-tab[data-sttab="bio"]');await d.waitForTimeout(200);
-expect(await d.isVisible('#bd-set-link')&&!(await d.$('#set-bionum'))&&!(await d.$('#set-biopeople'))&&await d.isVisible('#set-bio-zk a[href="#zk"]'),'Settings: attendance rules stay; the machine is on its own page (link)');
+expect(await d.isVisible('#bd-duties')&&!(await d.$('#set-bionum'))&&!(await d.$('#set-biopeople'))&&await d.isVisible('#set-bio-zk a[href="#zk"]'),'Settings: attendance rules stay; the machine is on its own page (link)');
 // someone who is not an Admin: Check now and information only
 await d.evaluate(()=>{const s=DB.staff.find(x=>x.role&&x.role!=='Admin'&&x.role!=='Viewer');if(s){ME=s.name}UI.zkTab='machine';location.hash='#zk';render()});await d.waitForTimeout(400);
 expect(!!(await d.$('[data-act="zk-req"][data-k="check"]'))&&!(await d.$('#zk-acts'))&&!(await d.$('[data-act="zk-remove"]')),'not an Admin: Check now and machine information; no restart, taking off or admin rights');
