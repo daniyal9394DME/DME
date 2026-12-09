@@ -1,6 +1,6 @@
 // RIC DME&T Office: lets the app install and open quickly. Records are never cached here;
 // they always come live from Supabase.
-const V="dme-v119";
+const V="dme-v120";
 const SHELL=["./index.html","./config.js","./net.js","./register.html","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
 // the libraries (this site's copies and the CDN's) are kept in their own store, which an update does not empty,
 // so after an update the app does not have to download them again on a slow network

@@ -28,6 +28,7 @@ const rm='#overlay [data-act="file-rm"][data-path="accr/test/wrong-letter.pdf"]'
 expect(!!(await d.$(rm)),'accreditation form: Remove next to the letter on file');
 await d.click(rm);expect(/Tap again/.test(await d.textContent(rm)),'asks to tap again');await d.click(rm);await d.waitForTimeout(300);
 expect(await d.evaluate(s=>{const a=acFind(s,'FCPS');return !a.body.doc&&a.body.st==='Approved'},spec),'letter taken off; the rest of the entry kept');
+await d.waitForFunction(()=>(DB.bin||[]).some(x=>x.kind==='file'),null,{timeout:5000}).catch(()=>{});
 expect((await bin()).some(x=>/^file\|File "wrong-letter.pdf" · Accreditation/.test(x)),'in Removed records');
 await d.click('.sheet footer [data-act="save"]');await d.waitForTimeout(300);
 expect(await d.evaluate(s=>!acFind(s,'FCPS').body.doc,spec),'saving the form does not bring it back');
