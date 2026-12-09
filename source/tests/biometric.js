@@ -13,7 +13,7 @@ await d.goto(U);await d.waitForTimeout(1200);
 await d.click('#nav a[href="#bio"]');await d.waitForTimeout(400);
 expect(await d.textContent('main h2')==='PGT attendance','PGT attendance in the menu');
 // machine numbers
-await d.click('[data-act="bio-nos"]');await d.waitForTimeout(300);await d.click('[data-act="bion-fill"]');await d.waitForTimeout(100);
+await d.click('.head details.more-acts>summary');await d.click('[data-act="bio-nos"]');await d.waitForTimeout(300);await d.click('[data-act="bion-fill"]');await d.waitForTimeout(100);
 await d.click('.sheet footer [data-act="save"]');await d.waitForTimeout(300);
 const nos=await d.evaluate(()=>{const L=DB.pgts.filter(p=>p.bioNo);return{n:L.length,uniq:new Set(L.map(p=>p.bioNo)).size,all:DB.pgts.filter(p=>p.reg==="Verified"&&CUR.get(p.id).active).every(p=>p.bioNo)}});
 expect(nos.n>50&&nos.n===nos.uniq&&nos.all,'every active PGT gets a different machine number: '+JSON.stringify(nos));

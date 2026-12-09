@@ -12,7 +12,7 @@ const d=await ctx.newPage();d.on('pageerror',e=>console.log('ERR',e.message,(e.s
 await d.goto(U);await d.waitForTimeout(1200);
 const nums=()=>d.evaluate(()=>bioPgts().map(p=>({id:p.id,spec:p.spec,name:p.name,start:p.start,no:p.bioNo?+p.bioNo:null})));
 const openSet=async()=>{await d.evaluate(()=>{location.hash='#zk'});await d.waitForTimeout(400);await d.click('[data-zktab="numbers"]');await d.waitForTimeout(200)};
-const fillSave=async(act)=>{await d.evaluate(()=>{location.hash='#bio'});await d.waitForTimeout(300);await d.click('[data-act="bio-nos"]');await d.waitForTimeout(300);
+const fillSave=async(act)=>{await d.evaluate(()=>{location.hash='#bio'});await d.waitForTimeout(300);await d.click('.head details.more-acts>summary');await d.click('[data-act="bio-nos"]');await d.waitForTimeout(300);
  await d.click(`[data-act="${act}"]`);if(act==='bion-all')await d.click(`[data-act="${act}"]`);await d.waitForTimeout(100);await d.click('.sheet footer [data-act="save"]');await d.waitForTimeout(300)};
 // defaults: 1-10 free, from 11, specialty then name
 await openSet();expect(await d.isVisible('#set-bionum'),'Fingerprint machine → Numbers and names → Machine numbers');
@@ -39,7 +39,7 @@ await fillSave('bion-all');L=await nums();const fs=L.filter(p=>p.spec===firstSpe
 expect(Math.min(...fs.map(p=>p.no))===500&&fs.every(p=>p.no>=500&&p.no<600),`${firstSpec}: its own block from 500`);
 const blk=await d.evaluate(()=>bioBlockStarts());expect(others.every(p=>p.no>=blk[p.spec]&&p.no<blk[p.spec]+100),'each other specialty in its own block of 100');
 // reserved numbers refused by hand
-await d.evaluate(()=>{location.hash='#bio'});await d.waitForTimeout(300);await d.click('[data-act="bio-nos"]');await d.waitForTimeout(300);
+await d.evaluate(()=>{location.hash='#bio'});await d.waitForTimeout(300);await d.click('.head details.more-acts>summary');await d.click('[data-act="bio-nos"]');await d.waitForTimeout(300);
 await d.fill('#sheetform [data-bion]','5');await d.click('.sheet footer [data-act="save"]');await d.waitForTimeout(200);
 expect(/kept free for staff/.test(await d.textContent('#sheeterr')),'a number kept free cannot be given by hand');
 // machine names
