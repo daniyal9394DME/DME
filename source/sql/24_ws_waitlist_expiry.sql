@@ -1,13 +1,15 @@
 -- =====================================================================
--- 24 · Workshops: a waiting list of 12 after the seats, and confirmation links that end after 2 days
+-- 24 · Workshops: a waiting list of 12 after the seats, and confirmation links that end (2 days unless changed)
 -- Safe to run more than once. Run it in Supabase → SQL Editor → Run.
 --   * dme_public_form / dme_submit_reg (as in 11_forms_update.sql, plus): when every seat is taken the
 --     form now keeps a waiting list unless "Close the form" was chosen for the workshop (w.whenFull = 'close').
 --     The waiting list takes w.waitMax people (12 if not set); after that the form refuses ('wait_full').
+--     A seat that comes free is kept for the waiting list until the office chooses who moves up: someone
+--     new gets a seat only while the free seats are more than the people waiting.
 --   * dme_wsc_get / dme_wsc_set (as in 19_ws_confirm_poster.sql, plus): a link sent from the app carries its
---     end time (r.wscUntil, 2 days after sending). After that the page says the link has ended and answers
+--     end time (r.wscUntil; 2 days after sending unless the office chose another time). After that the page says the link has ended and answers
 --     are refused ('expired'), except that someone who said "will attend" can still say they cannot come.
---     The app then moves those who did not confirm to Cancelled and gives the seats to the waiting list.
+--     The app then moves those who did not confirm to Cancelled; the office chooses who moves up.
 -- =====================================================================
 
 create or replace function public.dme_public_form(p_kind text, p_id text) returns jsonb
@@ -91,9 +93,11 @@ begin
     return jsonb_build_object('error', 'full'); end if;
   select count(*) into waiting from jsonb_array_elements(regs) x where x ->> 'status' = 'Waiting list';
   wmax := case when coalesce(w ->> 'waitMax', '') ~ '^\d{1,4}$' then (w ->> 'waitMax')::int else 12 end;
-  if held >= seats and waiting >= wmax then
+  if held + waiting >= seats and waiting >= wmax then
     return jsonb_build_object('error', 'wait_full'); end if;
-  if held < seats then
+  -- a free seat is kept for the people already on the waiting list (the office chooses who moves up),
+  -- so someone new gets a seat only while there are more free seats than people waiting
+  if held + waiting < seats then
     if pay and mode = 'proof' and (length(coalesce(trim(p_txn), '')) < 5 or coalesce(p_receipt, '') = '') then
       return jsonb_build_object('error', 'payment_required'); end if;
     st := case when not pay then 'Confirmed' when coalesce(p_txn, '') <> '' then 'Payment to verify' else 'Awaiting payment' end;

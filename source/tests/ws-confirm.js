@@ -20,7 +20,7 @@ let box=await d.textContent('#wsc-box').catch(()=>'');expect(/Will they attend\?
 await d.click('[data-act="wsc-ask"]');await d.waitForTimeout(600);
 const M=await d.evaluate(id=>{const w=DB.workshops.find(x=>x.id===id);return{recs:UI.msg.recs.map(r=>r.vars.link),text:UI.msg.text,keys:w.regs.map(r=>r.ck||''),asked:w.regs.map(r=>!!r.wscAsk)}},W.id);
 expect(M.recs.length===3&&M.recs.every(l=>/\?wsc=/.test(l))&&new Set(M.recs).size===3,'each of the 3 holding a seat gets their own link (not the waiting list)');
-expect(/within 2 days/.test(M.text)&&/next person on the waiting list/.test(M.text),'the message says the link ends after 2 days (p100)');
+expect(/within 2 days/.test(M.text)&&/your seat goes to the waiting list/.test(M.text),'the message says the link ends after 2 days (p100, the default)');
 const U2=await d.evaluate(id=>DB.workshops.find(x=>x.id===id).regs.slice(0,3).map(r=>Date.parse(r.wscUntil)-Date.parse(r.wscAsk)),W.id);expect(U2.every(x=>x===2*864e5),'each link ends 2 days after it is sent');
 expect(/\{link\}/.test(M.text)&&M.keys.slice(0,3).every(k=>k.length>=8)&&!M.keys[3]&&M.asked.slice(0,3).every(Boolean),'message with {link}; each link has its own key; asked time kept');
 const key=M.keys[1];
@@ -37,27 +37,38 @@ expect(r.rsvp.v==='no'&&r.rsvp.n==='Clinical duty that day'&&r.st==='Confirmed'&
 await d.evaluate(v=>wscPublicPage(v),W.id+'.RGA.'+M.keys[0]);await d.waitForTimeout(300);await d.click('[data-wscv="yes"]');await d.waitForTimeout(300);
 // back in the app
 await d.goto('about:blank');await d.goto(U+'#ws-'+W.id);await d.waitForTimeout(1200);await d.evaluate(()=>{UI.rgTab='Confirmed';render()});await d.waitForTimeout(300);
-box=await d.textContent('#wsc-box');expect(/1 will attend/.test(box)&&/0 cannot attend/.test(box)&&/1 asked, no reply/.test(box)&&/1 not asked yet/.test(box),'counts: '+box.replace(/\s+/g,' ').trim().slice(19,130));
-r=await d.evaluate(id=>{const w=DB.workshops.find(x=>x.id===id),g=k=>w.regs.find(x=>x.id===k);return{b:g('RGB').status,bn:g('RGB').note,d:g('RGD').status,up:!!g('RGD').wlUp}},W.id);
-expect(r.b==='Cancelled'&&/cannot attend/.test(r.bn)&&r.d==='Confirmed'&&r.up,'"cannot attend" moved to Cancelled by itself; the waiting list moved up: '+JSON.stringify(r));
-t=await d.textContent('main');expect(/Asma Madeup\s*Will attend/.test(t)&&/Dawood Later\s*Moved up from the waiting list/.test(t)&&/1 seat given up/.test(box)&&/1\s*moved up from the waiting list and not asked yet/.test(box),'the answer by each name; who moved up');
-expect(!(await d.$('[data-act="wsc-cancel"]')),'no button needed to move them');
-expect(/Ask 1 to confirm/.test(await d.textContent('[data-act="wsc-ask"]')),'"Ask" now only for the one who moved up (a running link is not sent again)');
-await d.evaluate(v=>wscPublicPage(v),W.id+'.RGB.'+key);await d.waitForTimeout(300);expect(/has been cancelled/.test(await d.textContent('#main')),'a cancelled registration cannot answer');
-// the link ends after 2 days: no answer means not attending; the first on the waiting list gets the seat
-await d.goto('about:blank');await d.goto(U+'#ws-'+W.id);await d.waitForTimeout(1200);
-await d.evaluate(id=>{const w=DB.workshops.find(x=>x.id===id),past=new Date(Date.now()-3600e3).toISOString();
+box=await d.textContent('#wsc-box');expect(/1 will attend/.test(box)&&/1 cannot attend/.test(box)&&/1 asked, no reply/.test(box)&&!/not asked yet/.test(box),'counts: '+box.replace(/\s+/g,' ').trim().slice(19,130));
+t=await d.textContent('main');expect(/Bilal Testcase\s*Cannot attend/.test(t)&&/Asma Madeup\s*Will attend/.test(t),'the answer by each name');
+r=await d.evaluate(id=>DB.workshops.find(x=>x.id===id).regs.find(x=>x.id==='RGB').status,W.id);expect(r==='Confirmed','"cannot attend" keeps the seat until the link ends');
+// how long links last: chosen by the office; running links move with it
+expect(await d.$eval('[data-wsch]',e=>e.value)==='48'&&/2 days/.test(await d.$eval('[data-wsch]',e=>e.selectedOptions[0].textContent)),'"Links end after": 2 days unless changed');
+await d.selectOption('[data-wsch]','24');await d.waitForTimeout(300);
+r=await d.evaluate(id=>{const w=DB.workshops.find(x=>x.id===id);return{h:w.wscHrs,d:w.regs.filter(r=>r.wscUntil).map(r=>Date.parse(r.wscUntil)-Date.parse(r.wscAsk))}},W.id);
+expect(r.h===24&&r.d.length===3&&r.d.every(x=>x===864e5),'changed to 1 day: running links now end 1 day after sending');
+await d.evaluate(id=>{const w=DB.workshops.find(x=>x.id===id);const s=wscText(w);w._t=s},W.id);expect(/within 1 day whether/.test(await d.evaluate(id=>DB.workshops.find(x=>x.id===id)._t,W.id)),'the message says the chosen time');
+// the links end: anyone without "will attend" gives up the seat; nobody moves up by themselves
+await d.evaluate(id=>{const w=DB.workshops.find(x=>x.id===id),past=new Date(Date.now()-3600e3).toISOString();delete w._t;
  w.regs.push({id:'RGF',at:'2026-01-02T00:00:00.000Z',a:{name:'Fiza Second',mobile:'03006666666'},paid:false,status:'Waiting list'},{id:'RGE',at:'2026-01-01T00:00:00.000Z',a:{name:'Ehsan First',mobile:'03005555555'},paid:false,status:'Waiting list'});
- ['RGA','RGC'].forEach(k=>{w.regs.find(x=>x.id===k).wscUntil=past});persist()},W.id);
+ ['RGA','RGB','RGC'].forEach(k=>{w.regs.find(x=>x.id===k).wscUntil=past});persist()},W.id);
 await d.evaluate(v=>wscPublicPage(v),W.id+'.RGC.'+M.keys[2]);await d.waitForTimeout(400);
 expect(/This link ended on/.test(await d.textContent('#main'))&&!(await d.$('[data-wscv]')),'an ended link: no answer buttons, says the seat goes to the waiting list');
 r=await d.evaluate(async id=>await wscApi('dme_wsc_set',{p_wid:id,p_rid:'RGC',p_key:DB.workshops.find(x=>x.id===id).regs.find(x=>x.id==='RGC').ck,p_v:'yes',p_note:''}),W.id);expect(r.error==='expired','an answer after the end is refused');
 await d.evaluate(v=>wscPublicPage(v),W.id+'.RGA.'+M.keys[0]);await d.waitForTimeout(400);
 expect(!(await d.$('[data-wscv="yes"]'))&&!!(await d.$('[data-wscv="no"]'))&&/If you can no longer come/.test(await d.textContent('#wsc-by')),'said "will attend": after the end they can still say they cannot come');
 await d.goto('about:blank');await d.goto(U+'#ws-'+W.id);await d.waitForTimeout(1200);
-r=await d.evaluate(id=>{const w=DB.workshops.find(x=>x.id===id),g=k=>w.regs.find(x=>x.id===k);return{a:g('RGA').status,c:g('RGC').status,auto:!!(g('RGC').rsvp&&g('RGC').rsvp.auto),e:g('RGE').status,f:g('RGF').status,log:w.log.map(x=>x.what).join(' | ')}},W.id);
-expect(r.a==='Confirmed'&&r.c==='Cancelled'&&r.auto&&r.e==='Confirmed'&&r.f==='Waiting list'&&/given up/.test(r.log),'no reply in 2 days: Cancelled by itself; the first to register on the waiting list got the seat: '+JSON.stringify({...r,log:undefined}));
-await d.evaluate(v=>wscPublicPage(v),W.id+'.RGC.'+M.keys[2]);await d.waitForTimeout(400);expect(/did not receive your confirmation within 2 days/.test(await d.textContent('#main')),'their link then says the seat was given to the waiting list');
+r=await d.evaluate(id=>{const w=DB.workshops.find(x=>x.id===id),g=k=>w.regs.find(x=>x.id===k);return{a:g('RGA').status,b:g('RGB').status,c:g('RGC').status,auto:!!(g('RGC').rsvp&&g('RGC').rsvp.auto),d:g('RGD').status,e:g('RGE').status,f:g('RGF').status,flag:wsFlags(w).join('|')}},W.id);
+expect(r.a==='Confirmed'&&r.b==='Cancelled'&&r.c==='Cancelled'&&r.auto&&r.d==='Waiting list'&&r.e==='Waiting list'&&r.f==='Waiting list'&&/2 seats free: choose who moves up/.test(r.flag),'links ended: "cannot attend" and no answer moved to Cancelled; nobody moved up by themselves: '+JSON.stringify(r));
+const ticks=await d.$$eval('#wl-pick [data-wlp]',a=>a.map(x=>x.dataset.wlp+':'+x.checked));
+expect(/2 seats free/.test(await d.textContent('#wl-pick'))&&ticks.join()==='RGE:true,RGF:true,RGD:false','"who moves up": waiting list in the order they registered, the first 2 ticked: '+ticks.join());
+r=await d.evaluate(id=>{const w=DB.workshops.find(x=>x.id===id),x={id:'RGN',at:new Date().toISOString(),a:{name:'New Person'}};placeNew(w,x);return x.status},W.id);expect(r==='Waiting list','a new registration goes on the waiting list while seats are kept for it');
+await d.evaluate(id=>{const w=DB.workshops.find(x=>x.id===id);w.regs=w.regs.filter(r=>r.id!=='RGN')},W.id);
+await d.uncheck('#wl-pick [data-wlp="RGF"]');await d.check('#wl-pick [data-wlp="RGD"]');await d.click('[data-act="wl-up"]');await d.waitForTimeout(400);
+r=await d.evaluate(id=>{const w=DB.workshops.find(x=>x.id===id),g=k=>w.regs.find(x=>x.id===k);return{d:g('RGD').status,e:g('RGE').status,f:g('RGF').status,up:!!g('RGD').wlUp,log:w.log[w.log.length-1].what}},W.id);
+expect(r.d==='Confirmed'&&r.e==='Confirmed'&&r.f==='Waiting list'&&r.up&&/chosen by the DME&T office/.test(r.log),'the office chose someone else: the ticked moved up: '+JSON.stringify(r));
+box=await d.textContent('#wsc-box');t=await d.textContent('main');
+expect(!(await d.$('#wl-pick'))&&/Dawood Later\s*Moved up from the waiting list/.test(t)&&/2 seats given up/.test(box)&&/2\s*moved up from the waiting list and not asked yet/.test(box),'who moved up is shown');
+expect(/Ask 2 to confirm/.test(await d.textContent('[data-act="wsc-ask"]')),'"Ask" now only for the two who moved up (a running link is not sent again)');
+await d.evaluate(v=>wscPublicPage(v),W.id+'.RGC.'+M.keys[2]);await d.waitForTimeout(400);expect(/did not receive your confirmation before your link ended/.test(await d.textContent('#main')),'their link then says the seat was given up');
 // poster
 await d.goto('about:blank');await d.goto(U+'#ws-'+W.id);await d.waitForTimeout(1200);
 await d.setViewportSize({width:600,height:900});const png=OUT+'poster-test.png';await d.screenshot({path:png});await d.setViewportSize({width:1280,height:900});

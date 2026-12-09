@@ -11,6 +11,10 @@ if(PG){const sql=q=>execFileSync('psql',[PG,'-q','-t','-A','-v','ON_ERROR_STOP=1
  expect(reg('WT1','03').error==='full','db: third person refused, form closed when full ("Close the form" chosen)');
  ws('WT5',{waitMax:2});reg('WT5','01');reg('WT5','02');expect(reg('WT5','03').status==='Waiting list'&&reg('WT5','04').status==='Waiting list','db: waiting list by default (24)');
  expect(reg('WT5','05').error==='wait_full','db: refused once the waiting list is full (waitMax 2)');
+ ws('WT8',{regs:[{id:'A',at:'2026-01-01T00:00:00Z',a:{name:'A',mobile:'0300-1000001'},status:'Confirmed'},{id:'B',at:'2026-01-01T00:00:00Z',a:{name:'B',mobile:'0300-1000002'},status:'Cancelled'},{id:'C',at:'2026-01-02T00:00:00Z',a:{name:'C',mobile:'0300-1000003'},status:'Waiting list'}]});
+ expect(reg('WT8','09').status==='Waiting list','db: a free seat is kept for the waiting list (the office chooses who moves up)');
+ ws('WT9',{seats:3,regs:[{id:'A',at:'2026-01-01T00:00:00Z',a:{name:'A',mobile:'0300-1000001'},status:'Confirmed'},{id:'C',at:'2026-01-02T00:00:00Z',a:{name:'C',mobile:'0300-1000003'},status:'Waiting list'}]});
+ expect(reg('WT9','09').status==='Confirmed','db: more free seats than people waiting: a seat');
  ws('WT6',{});expect(JSON.parse(sql(`select public.dme_public_form('reg','WT6')`)).w.whenFull==='wait','db: the public form gets "wait" when not set');
  ws('WT7',{seats:1});reg('WT7','00');for(let i=1;i<=12;i++)reg('WT7',String(i).padStart(2,'0'));expect(reg('WT7','13').error==='wait_full','db: 12 waiting-list places when not set');
  ws('WT2',{whenFull:'wait'});reg('WT2','01');reg('WT2','02');expect(reg('WT2','03').status==='Waiting list','db: waiting list when chosen');
