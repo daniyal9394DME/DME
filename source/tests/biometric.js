@@ -42,7 +42,8 @@ rc=await row(c);expect(/Excused/.test(rc)&&/Official duty/.test(rc),'absent day 
 // rules: duty starts 09:00 -> not late
 await d.evaluate(()=>{location.hash='#settings'});await d.waitForTimeout(400);await d.click('main .st-tab[data-sttab="bio"]');await d.waitForTimeout(200);
 expect(await d.isVisible('#set-bio'),'Settings → Biometric attendance');
-await d.fill('#set-bio [data-bdd="0.f"]','09:00');await d.dispatchEvent('#set-bio [data-bdd="0.f"]','change');await d.waitForTimeout(300);
+await d.evaluate(()=>{UI.bioView='duty';location.hash='#bio'});await d.waitForTimeout(500);
+await d.fill('#bd-duties [data-bdd="0.f"]','09:00');await d.dispatchEvent('#bd-duties [data-bdd="0.f"]','change');await d.evaluate(()=>{UI.bioView='day';render()});await d.waitForTimeout(300);
 await d.evaluate(()=>{location.hash='#bio'});await d.waitForTimeout(400);rb=await row(bb);expect(/Present/.test(rb)&&!/Late/.test(rb),'duty start changed to 09:00: 08:41 is on time');
 await d.evaluate(()=>{DB.settings.bio.start="08:00";DB.settings.bio.duties[0].f="08:00";render()});await d.waitForTimeout(200);
 // month view and Excel
