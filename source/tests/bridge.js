@@ -24,6 +24,7 @@ const py=['python3','python'].find(c=>{try{execFileSync(c,['--version']);return 
   const q0=b?JSON.parse(b):{},J=x=>{res.writeHead(200,{'content-type':'application/json'});res.end(x)};
   if(req.url==='/rest/v1/rpc/dme_bio_cmd_next')return J(sql(`select dme_bio_cmd_next(:'p'::jsonb->>'p_key',:'p'::jsonb->>'p_ver')`,JSON.stringify(q0)));
   if(req.url==='/rest/v1/rpc/dme_bio_cmd_done')return J(sql(`select dme_bio_cmd_done(:'p'::jsonb->>'p_key',(:'p'::jsonb->>'p_id')::bigint,(:'p'::jsonb->>'p_ok')::boolean,:'p'::jsonb->'p_result')`,JSON.stringify(q0)));
+  if(req.url==='/rest/v1/rpc/dme_bio_fp')return J(sql(`select dme_bio_fp(:'p'::jsonb->>'p_key',:'p'::jsonb->>'p_sn',:'p'::jsonb->'p_list')`,JSON.stringify(q0)));
   if(req.url==='/rest/v1/rpc/dme_bio_user_keep')return J(sql(`select dme_bio_user_keep(:'p'::jsonb->>'p_key',:'p'::jsonb->>'p_sn',:'p'::jsonb->'p_uids')`,JSON.stringify(q0)));
   if(req.url!=='/rest/v1/rpc/dme_bio_push'){res.writeHead(404);return res.end('{}')}const q=JSON.parse(b);
   const out=sql(`select dme_bio_push(:'p'::jsonb->>'p_key',:'p'::jsonb->>'p_sn',:'p'::jsonb->'p_rows',:'p'::jsonb->'p_users',:'p'::jsonb->'p_info')`,JSON.stringify(q));res.writeHead(200,{'content-type':'application/json'});res.end(out)})});
@@ -39,6 +40,8 @@ class _U:
     def __init__(s, i, r):
         s.uid, s.user_id, s.name = r[2] if len(r) > 2 else i + 1, r[0], r[1]
         s.privilege, s.password, s.group_id, s.card = (r[3] if len(r) > 3 else 0), (r[4] if len(r) > 4 else ""), "", (r[5] if len(r) > 5 else 0)
+class _T:
+    def __init__(s, uid, fid): s.uid, s.fid, s.valid, s.template = uid, fid, 1, b"x"
 class _C:
     def __init__(s): s.m = json.load(open(F))
     def get_serialnumber(s): return s.m["sn"]
@@ -63,7 +66,11 @@ class _C:
         s.m["users"].append([user.user_id, user.name, user.uid, user.privilege, user.password, user.card]); s.m.setdefault("templ", []).append(user.user_id); json.dump(s.m, open(F, "w"))
     def read_sizes(s):
         s.m["looked"] = s.m.get("looked", 0) + 1; json.dump(s.m, open(F, "w"))
-        s.records, s.users, s.fingers, s.users_cap, s.fingers_cap, s.rec_cap = len(s.m["punches"]), len(s.m["users"]), 3, 3000, 3000, 100000
+        s.records, s.users, s.fingers, s.users_cap, s.fingers_cap, s.rec_cap = len(s.m["punches"]), len(s.m["users"]), (len(s.m["fp"]) if "fp" in s.m else 3), 3000, 3000, 100000
+    def get_templates(s):
+        s.m["tread"] = s.m.get("tread", 0) + 1; json.dump(s.m, open(F, "w"))
+        slot = {r[0]: (r[2] if len(r) > 2 else i + 1) for i, r in enumerate(s.m["users"])}
+        return [_T(slot.get(x[0], 999), x[1]) for x in s.m.get("fp", []) if x[0] in slot]
     def get_firmware_version(s): return "Ver 6.60 TEST"
     def get_platform(s): return "ZMM220_TFT"
     def get_device_name(s): return "K50"
@@ -157,7 +164,7 @@ class ZK:
  expect(/names corrected/.test(r.stdout),'the bridge window says so');
  sql(`update dme_records set data=jsonb_set(coalesce(data,'{}'::jsonb),'{bio}',coalesce(data->'bio','{}'::jsonb)||'{"tags":{"General Cardiology":"CARD"}}'::jsonb) where coll='meta' and id='settings'`);
  if(sql("select count(*) from dme_records where coll='meta' and id='settings'")==='1'){r=await run('--once');M=JSON.parse(fs.readFileSync(mach));expect(M.users.find(u=>u[0]==='11')[1]==='Zara Newname CARD','a tag changed in the app reaches the machine')}
- const st2=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_status()'));expect(st2.keys.some(x=>x.label==='Test PC 2'&&x.info&&x.info.version==='1.4'&&x.info.pending===0&&!x.info.nameerr),'status: bridge 1.4, names up to date');
+ const st2=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_status()'));expect(st2.keys.some(x=>x.label==='Test PC 2'&&x.info&&x.info.version==='1.5'&&x.info.pending===0&&!x.info.nameerr),'status: bridge 1.5, names up to date');
  // the machine refuses one number: the others are still written, punches still sent, the app is told (bridge 1.2)
  pg('PBX4','Third Person','Cardiac Surgery','14');pg('PBX5','Fourth Person','Cardiac Surgery','15');
  M=JSON.parse(fs.readFileSync(mach));M.refuse=['14'];M.punches.push(['11',d(0)+' 08:00:00']);fs.writeFileSync(mach,JSON.stringify(M));
@@ -196,7 +203,7 @@ class ZK:
  cmd('bio-ed@example.org',ed,'info');
  r=await run('--requests');let L=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_cmd_list()'));
  expect(L.list.filter(x=>['check','info'].includes(x.kind)).every(x=>x.status==='done')&&L.info&&L.info.result.users>=4&&L.info.result.firmware==='Ver 6.60 TEST'&&L.info.result.rec_cap===100000,'check and machine information done; the information is in the app');
- expect(L.asks.some(x=>x.ver==='1.4'),'the app sees that the office computer asks for requests (bridge 1.4)');
+ expect(L.asks.some(x=>x.ver==='1.5'),'the app sees that the office computer asks for requests (bridge 1.4)');
  // admin rights: give, and never take away the only admin
  cmd('bio-admin@example.org',admin,'admin',{no:'11',on:true});r=await run('--requests');M=JSON.parse(fs.readFileSync(mach));
  expect(M.users.find(u=>u[0]==='11')[3]===14&&M.users.find(u=>u[0]==='11')[1].startsWith('Zara'),'admin rights given; name kept');
@@ -227,6 +234,20 @@ class ZK:
  await new Promise(r=>setTimeout(r,4000));M=JSON.parse(fs.readFileSync(mach));M.punches.push(['12',d(0)+' 10:45:00']);fs.writeFileSync(mach,JSON.stringify(M));
  await new Promise(r=>setTimeout(r,18000));live.kill();
  expect(sql(`select status from dme_bio_cmd where id=${cl.id}`)==='done'&&sql(`select count(*) from dme_bio_punch where sn='TEST-K50-002' and uid='12' and ts::text like '%10:45:00'`)==='1','running bridge: request done within seconds; a new punch sent within the light look ('+lo.split('\n').filter(Boolean).slice(-3).join(' | ')+')');
+ conf({bridge_key:k2.key});
+ // ---- bridge 1.5: which numbers have a fingerprint (counts only), read only when the machine's count changes
+ M=JSON.parse(fs.readFileSync(mach));M.fp=[['11',0],['11',6],['12',1],['99',1]];delete M.tread;fs.writeFileSync(mach,JSON.stringify(M));
+ r=await run('--once');M=JSON.parse(fs.readFileSync(mach));
+ const fpOf=u=>sql(`select coalesce(fp::text,'-') from dme_bio_user where sn='TEST-K50-002' and uid='${u}'`);
+ expect(M.tread===1&&fpOf('11')==='2'&&fpOf('12')==='1'&&fpOf('16')==='0'&&/fingerprints: 2 of \d+ numbers have one/.test(r.stdout),'fingerprints: the count per number reaches the app ('+fpOf('11')+','+fpOf('12')+','+fpOf('16')+')');
+ r=await run('--once');M=JSON.parse(fs.readFileSync(mach));expect(M.tread===1,'the list of fingerprints is not read again while the machine\'s count is the same');
+ M.fp.push(['16',2]);fs.writeFileSync(mach,JSON.stringify(M));r=await run('--once');M=JSON.parse(fs.readFileSync(mach));
+ expect(M.tread===2&&fpOf('16')==='1','a new fingerprint: read again, the app sees it');
+ const fg=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_fp_get()'));expect(fg.list.some(x=>x.u==='11'&&x.f===2&&x.sn==='TEST-K50-002')&&fg.at,'staff read the counts');
+ expect(JSON.parse(sql(as('bio-view@example.org',vw)+'select dme_bio_fp_get()')).list,'viewers can read the counts too');
+ expect(JSON.parse(sql("select dme_bio_fp('wrong','X','[]'::jsonb)")).error==='bad_key'&&JSON.parse(sql("select dme_bio_fp_get()")).error==='not_staff','counts only with a bridge key; read only by staff');
+ // a settings file that is no longer in use: the message says where to get a new one
+ conf({bridge_key:'not-a-key'});r=await run('--once');expect(/Fingerprint machine -> Office computer -> Settings file/.test(r.stdout),'old settings file: the message points to Fingerprint machine → Office computer → Settings file');
  conf({bridge_key:k2.key});
  sql("delete from dme_bio_cmd where true");
  sql("delete from dme_records where coll='pgts' and id in ('PBX4','PBX5','PBX6')");
