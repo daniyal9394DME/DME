@@ -13,7 +13,7 @@ const d=await ctx.newPage();d.on('pageerror',e=>console.log('ERR',e.message,(e.s
 await d.goto(U);await d.waitForTimeout(1200);
 const openSet=async()=>{await d.evaluate(()=>{location.hash='#zk'});await d.waitForTimeout(400);await d.click('[data-zktab="people"]');await d.waitForTimeout(200)};
 // numbers by the rules (1-10 kept free)
-await d.evaluate(()=>{location.hash='#bio'});await d.waitForTimeout(300);await d.click('[data-act="bio-nos"]');await d.waitForTimeout(300);await d.click('[data-act="bion-fill"]');await d.waitForTimeout(100);await d.click('.sheet footer [data-act="save"]');await d.waitForTimeout(300);
+await d.evaluate(()=>{location.hash='#bio'});await d.waitForTimeout(300);await d.click('.head details.more-acts>summary');await d.click('[data-act="bio-nos"]');await d.waitForTimeout(300);await d.click('[data-act="bion-fill"]');await d.waitForTimeout(100);await d.click('.sheet footer [data-act="save"]');await d.waitForTimeout(300);
 // 1. staff and others
 await openSet();expect(await d.isVisible('#set-biopeople'),'Fingerprint machine → Staff and others');
 await d.click('[data-act="biop-add"]');await d.waitForTimeout(300);
@@ -77,7 +77,7 @@ await d.waitForTimeout(1200);await d.evaluate(()=>render());await d.waitForTimeo
 const au=await d.evaluate(()=>({nw:DB.pgts.find(p=>p.id==='PAUTO').bioNo,old:DB.pgts.find(p=>p.id===window.__old).bioNo,freed:window.__oldNo,hi:Math.max(...DB.pgts.filter(p=>p.bioNo&&p.id!=='PAUTO').map(p=>+p.bioNo)),since:bioNum().since}));
 expect(au.since&&au.nw&&+au.nw===au.hi+1&&au.nw!==au.freed&&!au.old,'a new PGT gets the next number after the highest in use (a freed number is not reused); one removed by hand is not put back: '+JSON.stringify(au));
 // enrolment list
-await d.evaluate(()=>{location.hash='#bio';UI.bioView='day'});await d.waitForTimeout(400);await d.click('main [data-act="bio-list"]');await d.waitForTimeout(300);
+await d.evaluate(()=>{location.hash='#bio';UI.bioView='day'});await d.waitForTimeout(400);await d.click('main .head details.more-acts>summary');await d.click('main .head [data-act="bio-list"]');await d.waitForTimeout(300);
 const all=await d.$$eval('#biol-tbl tbody tr',t=>t.length);
 await d.selectOption('[data-biol="where"]','ric');await d.waitForTimeout(150);
 const ric=await d.$$eval('#biol-tbl tbody tr',t=>t.map(r=>r.children[3]&&r.children[3].textContent));expect(ric.length>0&&ric.length<all&&ric.every(x=>x==='At RIC'),`filter "At RIC": ${ric.length} of ${all}`);

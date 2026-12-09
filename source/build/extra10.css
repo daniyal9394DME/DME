@@ -359,3 +359,22 @@ details.uf-fold[open]>summary{margin-bottom:8px}
 #bd-depts select{max-width:100%}
 /* table rows: a cell of buttons stays a table cell, so every row lines up (p98) */
 table td.actions{display:table-cell;white-space:nowrap;vertical-align:middle}table td.actions>.btn{margin:2px 6px 2px 0;vertical-align:middle}
+/* PGT attendance page (p99): department chips, view tabs, one row of controls */
+.att-status:empty{display:none}.att-status{margin-bottom:10px}
+.att-bar{display:grid;gap:10px}
+.att-row{display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap;min-width:0}
+.att-lbl{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;min-width:88px}
+.att-specs{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 0;min-width:0}
+.att-ctl select{max-width:230px}
+.att-specs .chip{flex:0 0 auto}
+.att-tag{margin-left:6px;font-size:10px;font-weight:700;padding:1px 5px;border-radius:6px;background:var(--info-soft);color:var(--info)}
+.att-tabs{display:flex;flex-wrap:wrap;gap:3px;background:var(--sunk);padding:4px;border-radius:10px;border:1px solid var(--line)}
+.att-tabs button{border:0;background:transparent;padding:7px 12px;border-radius:7px;font:inherit;font-weight:600;cursor:pointer;color:var(--ink)}
+.att-tabs button:hover{background:var(--surface)}
+.att-tabs button[aria-pressed="true"]{background:var(--surface);color:var(--brand-deep);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.att-tabs .sep{width:1px;align-self:stretch;background:var(--line);margin:3px 4px}
+.att-ctl .att-fl{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;align-items:center}
+.att-ctl input[type=search]{min-width:150px;max-width:240px}
+#rep-tbl tr.tot td{font-weight:700;background:var(--sunk)}
+@media (max-width:700px){.att-specs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}.att-tabs .sep{display:none}.att-ctl select{max-width:none;flex:1 1 150px}.att-lbl{min-width:0;width:100%}.att-ctl .att-fl{margin-left:0;width:100%}.att-ctl input[type=search]{flex:1 1 150px;max-width:none}.att-tabs button{padding:6px 9px}}
+@media print{.att-bar,.att-status,#cd-note{display:none!important}}

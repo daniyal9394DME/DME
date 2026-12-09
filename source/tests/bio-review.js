@@ -13,6 +13,8 @@ for(const[k,v] of Object.entries(R))await ctx.route('**/'+k,r=>r.fulfill({path:N
 await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:'',contentType:'text/css'}));
 const d=await ctx.newPage();d.on('pageerror',e=>console.log('ERR',e.message,(e.stack||'').slice(0,300)));d.on('dialog',x=>x.accept());
 await d.goto(U);await d.waitForTimeout(1200);
+// these checks are for the usual-duty rules: duty from punches (p99, Cardiology) is tested in duty-from-punches.js
+await d.evaluate(()=>{DB.settings.bio={...(DB.settings.bio||{}),auto:{'General Cardiology':{on:false},'Cardiology':{on:false}}};persist()});
 /* last week, Monday to Saturday: A and C, two PGTs of one department
    A: Mon 07:55-14:05 fine; Tue 08:11 + 08:13 (pressed twice) + nothing else; Wed 08:00 only; Thu 08:05 only (end of a night);
       Fri 08:02-21:10 fine; Sat no punch.   C: Mon 08:00-13:00 (left early); Tue 08:00-21:05 fine; Wed 11:00-21:00 (late) ... */

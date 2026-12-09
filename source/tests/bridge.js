@@ -246,6 +246,7 @@ class ZK:
  const fg=JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_fp_get()'));expect(fg.list.some(x=>x.u==='11'&&x.f===2&&x.sn==='TEST-K50-002')&&fg.at,'staff read the counts');
  expect(JSON.parse(sql(as('bio-view@example.org',vw)+'select dme_bio_fp_get()')).list,'viewers can read the counts too');
  expect(JSON.parse(sql("select dme_bio_fp('wrong','X','[]'::jsonb)")).error==='bad_key'&&JSON.parse(sql("select dme_bio_fp_get()")).error==='not_staff','counts only with a bridge key; read only by staff');
+ expect(JSON.parse(sql(as('bio-ed@example.org',ed)+'select dme_bio_get(current_date-3,current_date)')).rows.every(x=>'v' in x),'punches come with the key pressed (23_bio_punch_key.sql)');
  // a settings file that is no longer in use: the message says where to get a new one
  conf({bridge_key:'not-a-key'});r=await run('--once');expect(/Fingerprint machine -> Office computer -> Settings file/.test(r.stdout),'old settings file: the message points to Fingerprint machine → Office computer → Settings file');
  conf({bridge_key:k2.key});
