@@ -68,12 +68,12 @@ await d.click('[data-act="tf-wa"]');await d.waitForTimeout(400);
 expect(await d.evaluate(n=>location.hash==='#messages'&&UI.msg.recs.length===n-2&&/anonymous/.test(UI.msg.text),P.n),'WhatsApp the PGTs who have not responded');
 // questions editor
 await d.evaluate(i=>{location.hash='#tfedit-'+i},id);await d.waitForTimeout(400);
-const nq=await d.evaluate(i=>DB.tfb.find(r=>r.id===i).q.length,id);
+const nq=await d.evaluate(i=>DB.tfb.find(r=>r.id===i).q.length,id),k1=await d.evaluate(i=>DB.tfb.find(r=>r.id===i).q[1].k,id);
 await d.click('[data-act="fe-add"]');await d.waitForTimeout(200);
 const cards=await d.$$('.qcard');await (await cards[cards.length-1].$('[data-qf="t"]')).fill('A made-up extra question');
 await d.click('[data-act="fe-up"][data-i="1"]');await d.waitForTimeout(200);
 await d.click('[data-act="fe-save"]');await d.waitForTimeout(400);
-expect(await d.evaluate(([i,n])=>{const r=DB.tfb.find(x=>x.id===i);return r.q.length===n+1&&r.q[0].k==='sup_teach'&&r.q.some(q=>q.t==='A made-up extra question')},[id,nq]),'questions: add, move, save');
+expect(await d.evaluate(([i,n,k])=>{const r=DB.tfb.find(x=>x.id===i);return r.q.length===n+1&&r.q[0].k===k&&r.q.some(q=>q.t==='A made-up extra question')},[id,nq,k1]),'questions: add, move, save');
 // close the round
 await d.evaluate(i=>{location.hash='#tfr-'+i},id);await d.waitForTimeout(300);
 await d.click('[data-act="tf-toggle"]');await d.waitForTimeout(300);
