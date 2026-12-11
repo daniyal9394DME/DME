@@ -7695,7 +7695,7 @@ setInterval(dayCheck,60000);document.addEventListener("visibilitychange",()=>{if
 {const _c=closeSheet;closeSheet=function(){_c();if(UI.dayStale){UI.dayStale=0;setTimeout(render,0)}}}
 
 /* 3 · new version available */
-const APP_BUILD="30c42d7261b3";
+const APP_BUILD="a567da54d27f";
 let VER={seen:0,shown:0};
 function verCheck(force){if(typeof LIVE==="undefined"||!LIVE||APP_BUILD.indexOf("_")===0||VER.shown)return;const t=Date.now();if(!force&&t-VER.seen<10*60000)return;VER.seen=t;
  fetch("index.html?vc="+t,{cache:"no-store"}).then(r=>r.ok?r.text():"").then(h=>{const m=h.match(/const APP_BUILD="([0-9a-f]{8,})"/);if(m&&m[1]!==APP_BUILD)verNew()}).catch(()=>{})}
@@ -9818,9 +9818,9 @@ bioProfileHtml=function(p){const can=!isViewer(),m=iso(TODAY).slice(0,7),pm=iso(
 /* ---------- enrolment list: filters, print, Excel ---------- */
 UI.bioL=UI.bioL||{where:"all",spec:"",prog:"",staff:true,newOnly:false,noFp:false};
 function bioListRows(){const F=UI.bioL,S=bioSeen()||new Set(),out=[];
- bioPgts().filter(p=>p.bioNo).forEach(p=>{const w=bioWhereNow(p);if(F.where==="ric"&&w!=="At RIC")return;if(F.where==="rot"&&!w.startsWith("On rotation"))return;if(F.where.startsWith("site:")&&w!==F.where.slice(5))return;if(F.where==="leave"&&w!=="On leave")return;
+ bioPgts().filter(p=>p.bioNo).forEach(p=>{const w=bioWhereNow(p);if(F.where==="ric"&&w!=="At RIC"&&!bioAtRicLv(p))return;if(F.where==="rot"&&!w.startsWith("On rotation"))return;if(F.where.startsWith("site:")&&w!==F.where.slice(5))return;if(F.where==="leave"&&w!=="On leave")return;
   if(F.spec&&p.spec!==F.spec)return;if(F.prog&&p.program!==F.prog)return;const enr=S.has(String(p.bioNo)),fp=bfpOf(p.bioNo);if(F.newOnly&&enr)return;if(F.noFp&&BFP.ok&&fp>0)return;
-  out.push({no:String(p.bioNo),name:"Dr. "+p.name,spec:p.spec,prog:p.program||"",where:w,mach:bioMachineName(p),enr,fp})});
+  out.push({no:String(p.bioNo),name:"Dr. "+p.name,spec:p.spec,prog:p.program||"",where:bioWhereLbl(p,w),mach:bioMachineName(p),enr,fp})});
  if(F.staff&&F.where==="all"&&!F.spec&&!F.prog)bioPeople().forEach(x=>{const enr=S.has(String(x.no)),fp=bfpOf(x.no);if(F.newOnly&&enr)return;if(F.noFp&&BFP.ok&&fp>0)return;out.push({no:String(x.no),name:x.name,spec:x.role||"Staff",prog:"",where:"",mach:bioPersonName(x),enr,fp})});
  return out.sort((a,b)=>+a.no-+b.no)}
 function bioListTable(){const R=bioListRows();return`<p class="subt" style="margin:0"><b>${R.length}</b> on this list.</p><div class="tblwrap"><table><thead><tr><th>No.</th><th>Name</th><th>Specialty</th><th>Now</th>${BFP.ok?"<th>Fingerprint</th>":""}<th>Punched yet</th></tr></thead><tbody>${R.map(r=>`<tr><td class="code">${esc(r.no)}</td><td>${esc(r.name)}<div class="subt code">${esc(r.mach)}</div></td><td>${esc(r.spec)}${r.prog?`<div class="subt">${esc(r.prog)}</div>`:""}</td><td>${esc(r.where)}</td>${BFP.ok?`<td>${bfpPill(r.no,true)}</td>`:""}<td>${r.enr?"Yes":"<b>Not yet</b>"}</td></tr>`).join("")||`<tr><td colspan="6" class="subt">Nobody.</td></tr>`}</tbody></table></div>`}
@@ -9877,7 +9877,7 @@ function vcfPool(F){F=F||UI.vcf;const out=[],seen=new Map(),no=[];
   if(seen.has(num))return;const e={grp,num,name,label:label.replace(/\s+/g," ").trim(),note:note||""};seen.set(num,e);out.push(e)};
  const G=F.g||{};
  if(G.pgt)verified().filter(p=>{const c=CUR.get(p.id)||{};if(!c.active||(F.spec&&p.spec!==F.spec))return false;if(F.where==="all"||typeof bioWhereNow!=="function")return true;
-   const w=bioWhereNow(p);return F.where==="ric"?w==="At RIC":F.where==="rot"?w.startsWith("On rotation"):F.where==="leave"?w==="On leave":F.where.startsWith("site:")?w===F.where.slice(5):true})
+   const w=bioWhereNow(p);return F.where==="ric"?(w==="At RIC"||bioAtRicLv(p)):F.where==="rot"?w.startsWith("On rotation"):F.where==="leave"?w==="On leave":F.where.startsWith("site:")?w===F.where.slice(5):true})
   .forEach(p=>add("pgt",p.mobile||p.mobile2,p.name,"PGT "+(p.spec||""),[p.code,p.program].filter(Boolean).join(" · ")));
  if(G.fac)(DB.faculty||[]).filter(f=>f.active!==false).forEach(f=>add("fac",f.mobile,f.name,(f.cpsp||f.uhs?"Supervisor ":"Faculty ")+(f.spec||""),[f.desig,f.spec].filter(Boolean).join(" · ")));
  if(G.team)(DB.staff||[]).forEach(s=>add("team",s.mobile,s.name,"DME&T",s.role||""));
@@ -12614,6 +12614,31 @@ details.sfp,details.tff{border:1px solid var(--line);border-radius:10px;padding:
 details.sfp>summary,details.tff>summary{cursor:pointer}
 .d-green{color:var(--ok)}
 </style>`);
+
+/* =====================================================================
+   P104 · ON LEAVE STILL COUNTS AS AT RIC IN THE FILTERS
+   A PGT on leave who is based at RIC (not on rotation, not paused) stays
+   in every "At RIC" filter: PGT attendance (Where), Fingerprint machine
+   (Who), the enrolment list and Contacts for phone. "On leave until …"
+   is shown against the name, so they can be enrolled or followed up as
+   soon as the leave ends. "On leave" filters still work as before.
+   ===================================================================== */
+function bioAtRicLv(p){if(!p)return false;const c=CUR.get(p.id)||cur(p);return!!(c&&c.leave&&!c.departed&&c.pk!=="rot"&&c.pk!=="pause"&&!c.postRot)}
+function bioLvTxt(p){const c=CUR.get(p.id)||cur(p);return c&&c.leave?`On leave until ${fd(c.leave.end)}`:""}
+const bioWhereLbl=(p,w)=>bioAtRicLv(p)?`At RIC · ${bioLvTxt(p).replace(/^On/,"on")}`:w;
+
+/* PGT attendance: Where = At RIC keeps them; Not at RIC leaves them out */
+{const _o=bioWhereOk;bioWhereOk=function(p){const w=UI.bioWh;if(bioAtRicLv(p)){if(w==="ric")return true;if(w==="out")return false}return _o(p)}}
+/* the day's reason says until when */
+{const _w=bioWhy;bioWhy=function(p,D){const r=_w(p,D);if(r&&/leave$/.test(r)){const lv=DB.leaves.find(l=>l.pid===p.id&&l.start<=D&&l.end>=D);if(lv)return`${r} until ${fd(lv.end)}`}return r}}
+
+/* Fingerprint machine: Who = PGTs at RIC keeps them; the name says on leave */
+{const _o=zkWhOk;zkWhOk=function(r){const w=UI.zkWh,p=r&&r.w&&r.w.p;if(p&&bioAtRicLv(p)){if(w==="ric")return true;if(w==="out")return false}return _o(r)}}
+{const _z=zkWho;zkWho=function(no){const w=_z(no);if(w&&w.p&&bioAtRicLv(w.p))w.s=(w.s||"")+` · At RIC, ${bioLvTxt(w.p).replace(/^On/,"on")}`;return w}}
+
+/* every PGT attendance view: "On leave until …" by the name of a PGT on leave today */
+{const _v=vBio;vBio=function(){const h=_v();return h.replace(/(<a href="#pgt-([^"]+)">[^<]*<\/a><div class="subt">)/g,(m,a,id)=>{const p=DB.pgts.find(x=>x.id===id),c=p&&(CUR.get(p.id)||cur(p));
+ return c&&c.leave&&!c.departed?`${a}<span class="pill p-pend lv-tag">${esc(bioLvTxt(p))}</span> `:m})}}
 
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{
