@@ -12,6 +12,8 @@ const d=await ctx.newPage();d.on('pageerror',e=>console.log('ERR',e.message));d.
 const nav=async h=>{await d.evaluate(h=>{location.hash=h},h);await d.waitForTimeout(450)};
 
 /* ---- 1. duty from punches is off, also for Cardiology and for settings saved before ---- */
+// duty from punches is only used with the morning check-in (p105) off
+await d.evaluate(()=>{DB.settings.bio={...(DB.settings.bio||{}),mc:{off:true}};persist()});
 let s=await d.evaluate(()=>{const A=cdAll();A.Cardiology={on:true,a:"08:00",b:"14:00",c:"21:00",w:120};return{card:cdOn('Cardiology'),gen:cdOn('General Cardiology'),a:cdCfg('Cardiology').a}});
 expect(!s.card&&!s.gen&&s.a==='08:00','duty from punches off for Cardiology (also a setting saved earlier); times kept');
 await d.evaluate(()=>{location.hash='#bio';UI.bioView='duty';render()});await d.waitForTimeout(600);
