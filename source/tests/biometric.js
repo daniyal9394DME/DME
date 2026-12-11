@@ -10,6 +10,8 @@ for(const[k,v] of Object.entries(R))await ctx.route('**/'+k,r=>r.fulfill({path:N
 await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:'',contentType:'text/css'}));
 const d=await ctx.newPage();d.on('pageerror',e=>console.log('ERR',e.message,(e.stack||'').slice(0,300)));
 await d.goto(U);await d.waitForTimeout(1200);
+// these checks are for the duty-hours mode: morning check-in (p105) off
+await d.evaluate(()=>{DB.settings.bio={...(DB.settings.bio||{}),mc:{off:true}};persist()});
 await d.click('#nav a[href="#bio"]');await d.waitForTimeout(400);
 expect(await d.textContent('main h2')==='PGT attendance','PGT attendance in the menu');
 // machine numbers

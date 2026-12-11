@@ -8,6 +8,8 @@ const R={'qrcode-generator@1.4.4/qrcode.js':'qrcode-generator/qrcode.js','jspdf.
 for(const[k,v] of Object.entries(R))await ctx.route('**/'+k,r=>r.fulfill({path:N+v,contentType:'application/javascript'}));
 await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:'',contentType:'text/css'}));
 const d=await ctx.newPage();d.on('pageerror',e=>console.log('ERR',e.message,(e.stack||'').slice(0,300)));await d.goto(U);await d.waitForTimeout(1200);
+// these checks are for the duty-hours mode: morning check-in (p105) off
+await d.evaluate(()=>{DB.settings.bio={...(DB.settings.bio||{}),mc:{off:true}};persist()});
 /* a Monday three weeks back; no off days, no holidays, so every day is a duty day */
 const S=await d.evaluate(()=>{const mon=x=>{const t=P(x);t.setDate(t.getDate()-((t.getDay()+6)%7));return iso(t)};const M=bioAdd(mon(iso(TODAY)),-21);
  DB.settings.bio={...(DB.settings.bio||{}),off:[],grace:10,early:15,dup:15,day:"05:00",auto:{Cardiology:{on:true,v2:1}}};DB.settings.bioHol=[];DB.leaves=[];DB.bioex=[];DB.bioduty=[];

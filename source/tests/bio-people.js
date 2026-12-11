@@ -61,7 +61,7 @@ const st=await d.textContent('#bio-people');expect(/Imran Ahmed/.test(st)&&/08:0
 expect(!/Machine numbers not linked/.test(await d.textContent('main')),'their number is not listed as unknown');
 const rr=await d.$eval(`main a[href="#pgt-${plan.r.id}"]`,a=>a.closest('tr').innerText);expect(/Not on duty/.test(rr)&&/post-IMM\) · CMH Rawalpindi, Thoracic Surgery/.test(rr),'post-IMM rotation outside RIC: not absent, says where');
 // not enrolled yet
-expect(/have a machine number but no punch yet/.test(await d.textContent('main')),'PGTs with a number but no punch are listed');
+expect(!/have a machine number but no punch yet/.test(await d.textContent('main')),'the blue "machine number but no punch yet" box is gone (p105)');
 // month: % column, staff table
 await d.evaluate(D=>{UI.bioM=D.slice(0,7);UI.bioView='month';render()},plan.D);await d.waitForTimeout(600);
 const ma=await d.$eval(`main a[href="#pgt-${plan.a.id}"]`,a=>a.closest('tr').innerText);expect(/%/.test(ma),'month view: attendance % for each PGT: '+ma.replace(/\s+/g,' '));
