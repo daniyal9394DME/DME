@@ -20,7 +20,7 @@ const id=await d.evaluate(()=>DB.sfb[0]&&DB.sfb[0].id);
 expect(id&&await d.evaluate(()=>location.hash)==='#sfr-'+id,'round opened');
 const W0=await d.evaluate(i=>sfWho(sfGet(i)),id);
 expect(/0 of \d+ PGTs/.test(await d.textContent('#sf-who-n'))&&W0.all>0,'0 of N PGTs');
-await d.evaluate(i=>{location.hash='#sfpre-'+i},id);await d.waitForTimeout(500);
+await d.evaluate(i=>{UI.pvFull='sf'+i;location.hash='#sfpre-'+i},id);await d.waitForTimeout(500);
 await d.fill('#sf-q',F.name.replace(/^(Prof\. )?Dr\. /,'').split(' ')[0]);await d.waitForTimeout(150);await d.click('[data-sfpick="'+F.id+'"]');await d.waitForTimeout(150);
 await d.fill('#sfid [name="key"]','03001111111');await d.click('[data-act="sfp-who"]');await d.waitForTimeout(300);
 expect(/does not match our record/.test(await d.textContent('#sferr')),'wrong number refused');
