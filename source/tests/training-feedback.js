@@ -26,7 +26,7 @@ expect(id&&await d.evaluate(()=>location.hash)==='#tfr-'+id,'round opened; its p
 expect((await d.textContent('#tf-who-n')).trim()===`0 of ${P.n}`,`0 of ${P.n} responded`);
 expect(await d.evaluate(i=>DB.tfb.find(r=>r.id===i).q.length>15,id),'standard questions in 4 sections');
 // the PGT fills the form (preview in the prototype)
-await d.evaluate(i=>{location.hash='#tfpre-'+i},id);await d.waitForTimeout(500);
+await d.evaluate(i=>{UI.pvFull='tf'+i;location.hash='#tfpre-'+i},id);await d.waitForTimeout(500);
 expect(/Your answers are anonymous/.test(await d.textContent('#tfhost')),'form says the answers are anonymous');
 await d.fill('#tf-q',P.a.name.split(' ')[0]);await d.waitForTimeout(150);
 await d.click(`[data-tfpick="${P.a.code}"]`);await d.waitForTimeout(200);
@@ -46,7 +46,7 @@ expect(st.resp[0].sup===P.sup&&st.resp[0].unit===P.a.spec,'the answer carries th
 expect(!js.includes(P.a.name)&&!js.includes('1112201')&&!js.includes(P.a.code)&&!js.includes(P.a.id)&&!/"at"|20\d\d-\d\d-\d\d/.test(js),'no name, number, code, id or time in the answer: '+js.slice(0,140));
 expect(typeof st.done[P.a.id]==='boolean','the tick has no time');
 // the same PGT again
-await d.evaluate(i=>{TFPUB.id='';location.hash='#tfb';setTimeout(()=>location.hash='#tfpre-'+i,50)},id);await d.waitForTimeout(700);
+await d.evaluate(i=>{UI.pvFull='tf'+i;TFPUB.id='';location.hash='#tfb';setTimeout(()=>location.hash='#tfpre-'+i,50)},id);await d.waitForTimeout(700);
 await d.click('[data-act="tfp-byid"]').catch(()=>{});
 await d.evaluate(()=>{TFPUB.byId=true;tfRender()});await d.fill('#tfid [name="code"]',P.a.code);await d.fill('#tfid [name="key"]','03001112201');await d.click('[data-act="tfp-who"]');await d.waitForTimeout(300);
 expect(/already sent feedback/.test(await d.textContent('#tfhost')),'one response per PGT per round');
@@ -78,7 +78,7 @@ expect(await d.evaluate(([i,n,k])=>{const r=DB.tfb.find(x=>x.id===i);return r.q.
 await d.evaluate(i=>{location.hash='#tfr-'+i},id);await d.waitForTimeout(300);
 await d.click('[data-act="tf-toggle"]');await d.waitForTimeout(300);
 expect(await d.evaluate(i=>DB.tfb.find(r=>r.id===i).open===false,id)&&/Closed/.test(await d.textContent('main h2')),'round closed');
-await d.evaluate(i=>{TFPUB.id='';location.hash='#tfpre-'+i},id);await d.waitForTimeout(600);
+await d.evaluate(i=>{UI.pvFull='tf'+i;TFPUB.id='';location.hash='#tfpre-'+i},id);await d.waitForTimeout(600);
 expect(/round is closed/.test(await d.textContent('#tfhost')),'a closed round refuses new answers');
 // the list page
 await d.evaluate(()=>{location.hash='#tfb'});await d.waitForTimeout(300);

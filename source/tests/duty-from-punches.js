@@ -10,7 +10,7 @@ await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:'',contentT
 const d=await ctx.newPage();d.on('pageerror',e=>console.log('ERR',e.message,(e.stack||'').slice(0,300)));await d.goto(U);await d.waitForTimeout(1200);
 /* a Monday three weeks back; no off days, no holidays, so every day is a duty day */
 const S=await d.evaluate(()=>{const mon=x=>{const t=P(x);t.setDate(t.getDate()-((t.getDay()+6)%7));return iso(t)};const M=bioAdd(mon(iso(TODAY)),-21);
- DB.settings.bio={...(DB.settings.bio||{}),off:[],grace:10,early:15,dup:15,day:"05:00"};DB.settings.bioHol=[];DB.leaves=[];DB.bioex=[];DB.bioduty=[];
+ DB.settings.bio={...(DB.settings.bio||{}),off:[],grace:10,early:15,dup:15,day:"05:00",auto:{Cardiology:{on:true,v2:1}}};DB.settings.bioHol=[];DB.leaves=[];DB.bioex=[];DB.bioduty=[];
  const C=DB.pgts.filter(p=>p.reg==='Verified'&&(CUR.get(p.id)||{}).active!==false&&(CUR.get(p.id)||{}).pk!=='rot'&&(CUR.get(p.id)||{}).pk!=='pause');
  const card=C.slice(0,8),oth=C.find(p=>!card.includes(p));card.forEach((p,i)=>{p.spec='Cardiology';p.bioNo=String(201+i);p.start=bioAdd(M,-400)});oth.spec=oth.spec==='Cardiology'?'Cardiac Surgery':oth.spec;oth.bioNo='299';oth.start=bioAdd(M,-400);
  const L=[],add=(no,day,hm,v)=>L.push({u:no,t:bioAdd(M,day)+' '+hm+':00',...(v!=null?{v}:{})});
@@ -59,7 +59,7 @@ expect(a['201'].why==='Weekly off'&&a['201'].st==='Came (not on duty)'&&/Morning
 await d.evaluate(()=>{DB.settings.bio.off=[];persist()});
 // switch it off for Cardiology: usual duty again
 await d.evaluate(()=>{cdAll().Cardiology={on:false};persist()});a=await day(D0);expect(!a['203'].k,'switched off: Cardiology back on the usual duty');
-await d.evaluate(()=>{cdAll().Cardiology={on:true};persist()});
+await d.evaluate(()=>{cdAll().Cardiology={on:true,v2:1};persist()});
 // ---- the page
 await d.evaluate(()=>{location.hash='#bio';UI.bioView='day';UI.bioSp='';render()});await d.waitForTimeout(500);
 const tabs=await d.$$eval('.att-tabs [data-bioview]',x=>x.map(y=>y.textContent));expect(tabs.join('|')==='Day|Week|Month|Hours in hospital|Report|Weekly review|Duty hours','view tabs: '+tabs.join(' | '));
