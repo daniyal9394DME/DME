@@ -25,9 +25,13 @@ expect(s.why==='Casual leave until '+I.end,'the day says until when: '+s.why);
 await d.evaluate(()=>{location.hash='#bio';UI.bioView='day';UI.bioD=iso(TODAY);UI.bioWh='ric';UI.bioSp='';render()});await d.waitForTimeout(900);
 const t=await d.evaluate(n=>{const tr=[...document.querySelectorAll('#main tr')].find(x=>x.textContent.includes(n));return tr?tr.textContent:''},I.an);
 expect(/leave until/.test(t),'day page with At RIC: the row says on leave until ('+t.replace(/\s+/g,' ').slice(0,120)+')');
-for(const v of ['io','month','range']){await d.evaluate(v=>{UI.bioView=v;render()},v);await d.waitForTimeout(700);
+for(const v of ['io','month']){await d.evaluate(v=>{UI.bioView=v;render()},v);await d.waitForTimeout(700);
  const tag=await d.evaluate(id=>{const a=document.querySelector(`#main a[href="#pgt-${id}"]`);const t=a&&a.parentElement.querySelector('.lv-tag');return t?t.textContent:''},I.a);
  expect(/^On leave until /.test(tag),v+' view: "On leave until …" by the name')}
+await d.evaluate(()=>{UI.bioView='range';render()});await d.waitForTimeout(700);
+{const lv=await d.evaluate(id=>{const a=document.querySelector(`#main .mc-lv a[href="#pgt-${id}"]`);return a?a.closest('tr').textContent:''},I.a);
+ expect(/leave, .* to /.test(lv),'report: the PGT on leave is listed apart under On leave, with the dates ('+lv.replace(/\s+/g,' ').slice(0,90)+')')}
+await d.evaluate(()=>{UI.bioView='month';render()});await d.waitForTimeout(500);
 const other=await d.evaluate(id=>{const a=document.querySelector(`#main a[href="#pgt-${id}"]`);return a?!a.parentElement.querySelector('.lv-tag'):true},I.w);expect(other,'no tag for a PGT at work');
 /* fingerprint machine */
 s=await d.evaluate(()=>{UI.zkWh='ric';const r=no=>{const w=zkWho(no);return{ok:zkWhOk({w,wh:zkWhere(w)}),s:w.s}};const o={a:r('801'),w:r('802'),r:DB.bioUsers[2]?r('803'):null};UI.zkWh='out';o.aout=zkWhOk({w:zkWho('801'),wh:zkWhere(zkWho('801'))});UI.zkWh='';return o});
